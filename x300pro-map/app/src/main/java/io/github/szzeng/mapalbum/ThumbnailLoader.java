@@ -16,6 +16,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Bounded in-memory thumbnail loading. Cached bitmaps are never persisted. */
 final class ThumbnailLoader implements AutoCloseable {
@@ -23,7 +24,6 @@ final class ThumbnailLoader implements AutoCloseable {
     interface Request { void cancel(); }
     interface DurationCallback { void complete(long duration); }
     interface OrientationCallback { void complete(Integer degrees); }
-    private static final Request COMPLETE = () -> {};
     private static final int LIMIT_BYTES=32*1024*1024;
     private final ContentResolver resolver;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -77,7 +77,16 @@ final class ThumbnailLoader implements AutoCloseable {
         String key=uri.toString()+"|"+version+"|"+size+(sampled?"|sampled":"|thumbnail");
         synchronized(this){
             if(closed)return null;
-            Bitmap cached=cache.get(key);if(cached!=null){hitCount++;callback.complete(cached);return COMPLETE;}
+            Bitmap cached=cache.get(key);
+            if(cached!=null){
+                hitCount++;
+                AtomicBoolean canceled=new AtomicBoolean();
+                main.post(()->{
+                    synchronized(ThumbnailLoader.this){if(closed||canceled.get())return;}
+                    callback.complete(cached);
+                });
+                return ()->canceled.set(true);
+            }
             Pending existing=pending.get(key);
             if(existing!=null){
                 existing.callbacks.add(callback);
@@ -126,7 +135,14 @@ final class ThumbnailLoader implements AutoCloseable {
         synchronized(this){
             if(closed)return null;
             Long cached=durationCache.get(key);
-            if(cached!=null){main.post(()->callback.complete(cached));return COMPLETE;}
+            if(cached!=null){
+                AtomicBoolean canceled=new AtomicBoolean();
+                main.post(()->{
+                    synchronized(ThumbnailLoader.this){if(closed||canceled.get())return;}
+                    callback.complete(cached);
+                });
+                return ()->canceled.set(true);
+            }
             CancellationSignal signal=new CancellationSignal();
             Runnable task=()->{
                 long duration=-1;

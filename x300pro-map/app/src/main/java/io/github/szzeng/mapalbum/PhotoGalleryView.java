@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.BiConsumer;
 import org.example.map002probe.PhotoTimeline;
 
 final class PhotoGalleryView extends LinearLayout {
@@ -42,7 +41,8 @@ final class PhotoGalleryView extends LinearLayout {
     private final NumberFormat number=NumberFormat.getIntegerInstance(Locale.CHINA);
     private final ThumbnailLoader thumbnails;
     private final BooleanSupplier canLoad;
-    private final BiConsumer<Integer,Bitmap> openPhoto;
+    interface OpenPhoto { void open(GalleryPhotoList snapshot,int index,PhotoItem item,Bitmap thumbnail); }
+    private final OpenPhoto openPhoto;
     private final TextView total, sort;
     private final FrameLayout sortTarget;
     private final TextView scrollMonth;
@@ -51,7 +51,7 @@ final class PhotoGalleryView extends LinearLayout {
     private boolean oldestFirst;
 
     PhotoGalleryView(Context context,ThumbnailLoader thumbnails,BooleanSupplier canLoad,
-                     Runnable close,Consumer<Boolean> changeSort,BiConsumer<Integer,Bitmap> openPhoto){
+                     Runnable close,Consumer<Boolean> changeSort,OpenPhoto openPhoto){
         super(context);
         this.thumbnails=thumbnails;
         this.canLoad=canLoad;
@@ -331,7 +331,7 @@ final class PhotoGalleryView extends LinearLayout {
             }
         }
 
-        void bind(PhotoRow row,List<PhotoItem> photos,int size){
+        void bind(PhotoRow row,GalleryPhotoList photos,int size){
             DayHeader heading=row.heading;
             dayHeading.setVisibility(heading==null?View.GONE:View.VISIBLE);
             if(heading!=null){
@@ -339,19 +339,21 @@ final class PhotoGalleryView extends LinearLayout {
                 year.setText(heading.year);
                 dayCount.setText(number.format(heading.count)+" 项");
             }
-            for(int i=0;i<COLUMNS;i++)cells[i].bind(i<row.count?photos.get(row.first+i):null,size,row.first+i);
+            for(int i=0;i<COLUMNS;i++)cells[i].bind(i<row.count?photos.get(row.first+i):null,photos,size,row.first+i);
         }
 
-        void clearImages(){for(PhotoCell cell:cells)cell.bind(null,cell.tileSize,0);}
+        void clearImages(){for(PhotoCell cell:cells)cell.bind(null,null,cell.tileSize,0);}
         void cancelImages(){for(PhotoCell cell:cells)cell.cancel();}
         void restartImages(){for(PhotoCell cell:cells){cell.loadImage();cell.loadDuration();}}
     }
 
     private final class PhotoCell extends ImageView {
         private PhotoItem photo;
+        private GalleryPhotoList snapshot;
         private int photoIndex;
         private int tileSize;
         private ThumbnailLoader.Request request,durationRequest;
+        private long imageGeneration,durationGeneration;
         private long duration=-1;
         private boolean durationLoaded;
         private boolean retryPending;
@@ -367,10 +369,11 @@ final class PhotoGalleryView extends LinearLayout {
                 if(photo==null||!canLoad.getAsBoolean())return;
                 Drawable drawable=getDrawable();
                 Bitmap bitmap=drawable instanceof BitmapDrawable?((BitmapDrawable)drawable).getBitmap():null;
-                openPhoto.accept(photoIndex,bitmap);
+                openPhoto.open(snapshot,photoIndex,photo,bitmap);
             });
         }
-        void bind(PhotoItem next,int size,int index){
+        void bind(PhotoItem next,GalleryPhotoList source,int size,int index){
+            snapshot=source;
             photoIndex=index;
             if(photo!=next||tileSize!=size){
                 cancel();
@@ -396,7 +399,9 @@ final class PhotoGalleryView extends LinearLayout {
         void loadImage(){
             if(photo==null||tileSize<=1||getDrawable()!=null||request!=null||retryPending||!canLoad.getAsBoolean())return;
             PhotoItem bound=photo;
+            long generation=++imageGeneration;
             request=thumbnails.tryLoad(bound.uri,bound.mediaVersion,Math.min(512,tileSize),bitmap->{
+                if(generation!=imageGeneration)return;
                 request=null;
                 if(bound==photo&&canLoad.getAsBoolean())setImageBitmap(bitmap);
             });
@@ -405,13 +410,16 @@ final class PhotoGalleryView extends LinearLayout {
         void loadDuration(){
             if(photo==null||!photo.video||durationLoaded||durationRequest!=null||!canLoad.getAsBoolean())return;
             PhotoItem bound=photo;
+            long generation=++durationGeneration;
             durationRequest=thumbnails.tryLoadDuration(bound.uri,bound.mediaVersion,value->{
+                if(generation!=durationGeneration)return;
                 durationRequest=null;if(bound!=photo||!canLoad.getAsBoolean())return;
                 duration=value;durationLoaded=true;invalidate();
             });
             if(durationRequest==null&&!retryPending){retryPending=true;postDelayed(retry,120);}
         }
         void cancel(){
+            imageGeneration++;durationGeneration++;
             if(request!=null){request.cancel();request=null;}
             if(durationRequest!=null){durationRequest.cancel();durationRequest=null;}
             if(retryPending){removeCallbacks(retry);retryPending=false;}

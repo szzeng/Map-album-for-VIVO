@@ -17,15 +17,17 @@ final class VivoNativeGalleryLauncher {
     private static final int MAX_THUMBNAIL_BYTES=24*1024;
     private VivoNativeGalleryLauncher(){}
 
-    static boolean launch(Activity activity,int count,int index,IntToLongFunction keyAt,Bitmap thumbnailBitmap,int orientation){
+    static boolean launch(Activity activity,int count,int index,IntToLongFunction keyAt,Bitmap thumbnailBitmap,int orientation,Uri expectedUri){
         try{
             NativeGalleryQueue queue=NativeGalleryQueue.create(count,index,keyAt);
             if(queue==null)return false;
-            long selectedKey=keyAt.applyAsLong(index);
+            long selectedKey=queue.selectedKey;
             Uri collection=MediaIdentity.isVideo(selectedKey)
                 ?MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 :MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
             Uri selectedUri=ContentUris.withAppendedId(collection,MediaIdentity.id(selectedKey));
+            if(expectedUri!=null&&!selectedUri.equals(expectedUri))return false;
+            if(BuildConfig.DEBUG)android.util.Log.d("MapAlbumNative","uri="+selectedUri+" key="+selectedKey+" index="+index+" count="+queue.ids.size()+" id="+queue.ids.get(index));
             Intent intent=new Intent(Intent.ACTION_VIEW);
             intent.setClassName(PACKAGE,ACTIVITY);
             // On the verified version a mixed queue needs image/jpeg even when the selected URI is a video.

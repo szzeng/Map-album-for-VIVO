@@ -293,6 +293,7 @@ public class MainActivity extends Activity {
     }
     private void setPhotoOrder(boolean oldest){
         if(oldestFirst==oldest||group==null)return;
+        nativeThumbnailSelection++;
         oldestFirst=oldest;
         group=group.ordered(oldest);
         restorePosition=-1;
@@ -589,7 +590,7 @@ public class MainActivity extends Activity {
         }
         galleryBars=groupMode;
     }
-    private void closePhotoPanel(){cancelPhotoLoad();clearVisibleImages();groupMode=false;group=null;renderList();loadMarkerCovers();}
+    private void closePhotoPanel(){nativeThumbnailSelection++;cancelPhotoLoad();clearVisibleImages();groupMode=false;group=null;renderList();loadMarkerCovers();}
     private long lastExitBack=-1;
     private boolean exitRequested;
     @Override public void onBackPressed(){
@@ -1026,38 +1027,46 @@ public class MainActivity extends Activity {
     static void suspendPreviewScope(PreviewSessionStore.Session session){
         if(experiment!=null&&session!=null&&session.repository==experiment)experiment.suspend();
     }
-    private void openPhoto(int position,Bitmap thumbnail){
-        if(!canLoadGalleryImages()||group==null)return;
-        GalleryPhotoList selected=group;
+    private boolean validSelection(GalleryPhotoList selected,int position,PhotoItem item,long selection){
+        return selection==nativeThumbnailSelection&&group==selected&&canLoadGalleryImages()
+            &&position>=0&&position<selected.size()&&item!=null
+            &&selected.get(position).uri.equals(item.uri)&&selected.isVideo(position)==item.video;
+    }
+    private void openPhoto(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail){
         long selection=++nativeThumbnailSelection;
+        if(!validSelection(selected,position,item,selection))return;
         if(thumbnail==null){
-            PhotoItem item=selected.get(position);
             ThumbnailLoader.Request request=thumbnails.tryLoad(item.uri,item.mediaVersion,384,bitmap->{
-                if(selection==nativeThumbnailSelection&&group==selected&&canLoadGalleryImages())prepareSelectedMedia(selected,position,bitmap,selection);
+                if(validSelection(selected,position,item,selection))prepareSelectedMedia(selected,position,item,bitmap,selection);
             });
             if(request!=null)return;
         }
-        prepareSelectedMedia(selected,position,thumbnail,selection);
+        prepareSelectedMedia(selected,position,item,thumbnail,selection);
     }
-    private void prepareSelectedMedia(GalleryPhotoList selected,int position,Bitmap thumbnail,long selection){
-        if(!selected.isVideo(position)&&thumbnail!=null){
+    private void prepareSelectedMedia(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail,long selection){
+        if(!validSelection(selected,position,item,selection))return;
+        if(!item.video&&thumbnail!=null){
             Bitmap preview=thumbnail;
-            if(thumbnails.tryReadOrientation(selected.get(position).uri,degrees->{
-                if(selection==nativeThumbnailSelection&&group==selected&&canLoadGalleryImages())
-                    openSelectedMedia(selected,position,degrees==null?null:preview,degrees==null?0:degrees);
+            if(thumbnails.tryReadOrientation(item.uri,degrees->{
+                if(validSelection(selected,position,item,selection))
+                    openSelectedMedia(selected,position,item,degrees==null?null:preview,degrees==null?0:degrees,selection);
             }))return;
             thumbnail=null;
         }
-        openSelectedMedia(selected,position,thumbnail,0);
+        openSelectedMedia(selected,position,item,thumbnail,0,selection);
     }
-    private void openSelectedMedia(GalleryPhotoList selected,int position,Bitmap thumbnail,int orientation){
+    private void openSelectedMedia(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail,int orientation,long selection){
+        if(!validSelection(selected,position,item,selection))return;
         pendingPhotoReturn=snapshotGallery();
-        if(openNativeGallery(selected.size(),position,selected::mediaKeyAt,thumbnail,orientation))return;
-        openPreview(selected,position);
+        if(openNativeGallery(selected.size(),position,selected::mediaKeyAt,thumbnail,orientation,item.uri))return;
+        if(validSelection(selected,position,item,selection))openPreview(selected,position);
     }
     private boolean openNativeGallery(int count,int index,java.util.function.IntToLongFunction keyAt,Bitmap thumbnail,int orientation){
+        return openNativeGallery(count,index,keyAt,thumbnail,orientation,null);
+    }
+    private boolean openNativeGallery(int count,int index,java.util.function.IntToLongFunction keyAt,Bitmap thumbnail,int orientation,Uri expectedUri){
         launchingNativeViewer=true;
-        if(VivoNativeGalleryLauncher.launch(this,count,index,keyAt,thumbnail,orientation))return true;
+        if(VivoNativeGalleryLauncher.launch(this,count,index,keyAt,thumbnail,orientation,expectedUri))return true;
         launchingNativeViewer=false;
         return false;
     }
@@ -1143,6 +1152,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause(){
         lastExitBack=-1;
         active=false;
+        nativeThumbnailSelection++;
         if(placeSearch!=null)placeSearch.close();
         if(displayedScope>=0&&!launchingNativeViewer)showScopeCover();
         boolean needsRedraw=viewportDirty;
