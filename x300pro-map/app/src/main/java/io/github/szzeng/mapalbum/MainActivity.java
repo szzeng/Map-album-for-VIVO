@@ -1035,6 +1035,10 @@ public class MainActivity extends Activity {
     private void openPhoto(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail){
         long selection=++nativeThumbnailSelection;
         if(!validSelection(selected,position,item,selection))return;
+        if(GalleryViewerPolicy.useInternalViewer(mediaMode,selected.size())){
+            openPreview(selected,position);
+            return;
+        }
         if(thumbnail==null){
             ThumbnailLoader.Request request=thumbnails.tryLoad(item.uri,item.mediaVersion,384,bitmap->{
                 if(validSelection(selected,position,item,selection))prepareSelectedMedia(selected,position,item,bitmap,selection);
