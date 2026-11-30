@@ -3,5 +3,8 @@
     <application>
         <activity android:name=".VideoCheckActivity" android:exported="false" />
         <activity android:name=".IdentityCheckActivity" android:exported="false" />
+        <activity android:name=".NativeQueueExperimentActivity" android:exported="true" android:label="原生队列实验">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
     </application>
 </manifest>

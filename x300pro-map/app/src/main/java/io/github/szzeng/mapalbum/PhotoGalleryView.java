@@ -357,6 +357,7 @@ final class PhotoGalleryView extends LinearLayout {
         private long duration=-1;
         private boolean durationLoaded;
         private boolean retryPending;
+        private android.net.Uri diagnosticThumbnailSource;
         private final Runnable retry=()->{retryPending=false;loadImage();loadDuration();};
 
         PhotoCell(){
@@ -369,6 +370,7 @@ final class PhotoGalleryView extends LinearLayout {
                 if(photo==null||!canLoad.getAsBoolean())return;
                 Drawable drawable=getDrawable();
                 Bitmap bitmap=drawable instanceof BitmapDrawable?((BitmapDrawable)drawable).getBitmap():null;
+                if(BuildConfig.DEBUG) NativeQueueDiagnostics.captureClick(getContext(),snapshot,photoIndex,photo.uri,bitmap==null?null:diagnosticThumbnailSource);
                 openPhoto.open(snapshot,photoIndex,photo,bitmap);
             });
         }
@@ -378,6 +380,7 @@ final class PhotoGalleryView extends LinearLayout {
             if(photo!=next||tileSize!=size){
                 cancel();
                 setImageDrawable(null);
+                diagnosticThumbnailSource=null;
                 photo=next;
                 duration=-1;durationLoaded=false;
                 tileSize=size;
@@ -403,7 +406,10 @@ final class PhotoGalleryView extends LinearLayout {
             request=thumbnails.tryLoad(bound.uri,bound.mediaVersion,Math.min(512,tileSize),bitmap->{
                 if(generation!=imageGeneration)return;
                 request=null;
-                if(bound==photo&&canLoad.getAsBoolean())setImageBitmap(bitmap);
+                if(bound==photo&&canLoad.getAsBoolean()){
+                    setImageBitmap(bitmap);
+                    if(BuildConfig.DEBUG)diagnosticThumbnailSource=bitmap==null?null:bound.uri;
+                }
             });
             if(request==null){retryPending=true;postDelayed(retry,120);}
         }

@@ -8,6 +8,7 @@ def signingFile = rootProject.file('keystore.properties')
 if (signingFile.exists()) signingFile.withInputStream { signingProperties.load(it) }
 def arm64DebugOnly = providers.gradleProperty('mapAlbumArm64Only').map { it.toBoolean() }.getOrElse(false)
 def sideBySideDebug = providers.gradleProperty('mapAlbumSideBySideDebug').map { it.toBoolean() }.getOrElse(false)
+def nativeQueueExperiment = providers.gradleProperty('mapAlbumNativeQueueExperiment').map { it.toBoolean() }.getOrElse(false)
 def allDevicesTest = providers.gradleProperty('mapAlbumAllDevicesTest').map { it.toBoolean() }.getOrElse(false)
 def buildDate = java.time.LocalDate.now(java.time.ZoneId.of('Asia/Shanghai')).toString()
 android {
@@ -37,7 +38,10 @@ android {
         debug {
             buildConfigField 'boolean', 'PERSONAL_DEVICE_RELEASE', 'false'
             if (arm64DebugOnly) ndk.abiFilters 'arm64-v8a'
-            if (sideBySideDebug) {
+            if (nativeQueueExperiment) {
+                applicationIdSuffix '.experiment'
+                manifestPlaceholders.mapAlbumLabel = '图迹原生队列实验'
+            } else if (sideBySideDebug) {
                 applicationIdSuffix '.debug'
                 manifestPlaceholders.mapAlbumLabel = '图迹 for VIVO Debug'
             }
