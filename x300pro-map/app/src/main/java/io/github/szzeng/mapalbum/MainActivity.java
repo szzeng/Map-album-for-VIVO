@@ -66,6 +66,13 @@ public class MainActivity extends Activity {
     private TextView mediaFilter;
     private static PendingPhotoReturn pendingPhotoReturn;
     private PendingPhotoReturn retainedGallery;
+    // Experiment-only state; never used by the release variant.
+    private DebugWarmup debugWarmup;
+    private static final class DebugWarmup {
+        final long[] keys; final int target; final Uri uri; final long scope; final boolean automatic;
+        boolean left;
+        DebugWarmup(long[] keys,int target,Uri uri,long scope,boolean automatic){this.keys=keys;this.target=target;this.uri=uri;this.scope=scope;this.automatic=automatic;}
+    }
     private static final class PendingPhotoReturn {
         final MapDataRepository repository;final long scopeToken;final GalleryPhotoList photos;
         final boolean oldestFirst;final int scroll,offset;
@@ -543,11 +550,14 @@ public class MainActivity extends Activity {
         retainedGallery=null;
         if(pending==null)return;
         if(pending.repository!=experiment||pending.scopeToken<0||pending.scopeToken!=experiment.scopeToken()){
+            debugWarmup=null;
             Toast.makeText(this,"照片授权范围已变化，请重新选择照片",Toast.LENGTH_LONG).show();return;
         }
-        if(groupMode)return;
-        group=pending.photos;oldestFirst=pending.oldestFirst;groupMode=true;
-        restorePosition=pending.scroll;restoreOffset=pending.offset;renderList();
+        if(!groupMode){
+            group=pending.photos;oldestFirst=pending.oldestFirst;groupMode=true;
+            restorePosition=pending.scroll;restoreOffset=pending.offset;renderList();
+        }
+        if(BuildConfig.DEBUG)showDebugWarmupContinue();
     }
     private void showDiagnostics(){
         String message="数据模式："+(experiment==null?"未启用":"主卷实验")+"\n授权范围："+scopeLabel+"\n"+(experiment==null?"身份：未验证":experiment.diagnostics())+"\n视野状态："+viewportPhase+" · 匹配 "+viewportMatches+" · 已读取 "+viewportLoaded+" · 地图标记 "+markers.size()+" · 视野复用 "+viewportCacheHits+"\n"+viewportTimings+"\n"+thumbnails.diagnosticCounts();
@@ -1034,6 +1044,77 @@ public class MainActivity extends Activity {
             &&selected.get(position).uri.equals(item.uri)&&selected.isVideo(position)==item.video;
     }
     private void openPhoto(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail){
+        if(BuildConfig.DEBUG&&"io.github.szzeng.mapalbum.experiment".equals(BuildConfig.APPLICATION_ID)&&selected.size()>=8){
+            new AlertDialog.Builder(this).setTitle("Debug：队列对照")
+                .setItems(new String[]{"正常打开所选照片","打开 1 项前置","打开 3 项前置","打开 8 项前置","手动双阶段（无缩略图）","自动双 Activity 对照","返回后自动继续"},(d,which)->{
+                    if(which==0){openPhotoNormally(selected,position,item,thumbnail);return;}
+                    if(which==4||which==6){startDebugWarmup(selected,position,item,which==6);return;}
+                    if(which==5){startDebugTogether(selected,position,item);return;}
+                    int count=which==1?1:which==2?3:8;
+                    pendingPhotoReturn=snapshotGallery();
+                    if(!openNativeGallery(count,0,selected::mediaKeyAt,null,0,selected.get(0).uri)){
+                        pendingPhotoReturn=null;
+                        Toast.makeText(this,"Debug 前置队列启动失败",Toast.LENGTH_SHORT).show();
+                    }
+                }).setNegativeButton("取消",null).show();
+            return;
+        }
+        openPhotoNormally(selected,position,item,thumbnail);
+    }
+    private void startDebugWarmup(GalleryPhotoList selected,int position,PhotoItem item,boolean automatic){
+        if(!BuildConfig.DEBUG||selected!=group||!canLoadGalleryImages()||position<0||position>=selected.size()||item==null||item.video)return;
+        long[] keys=new long[selected.size()];
+        for(int i=0;i<keys.length;i++){
+            keys[i]=selected.mediaKeyAt(i);
+            if(MediaIdentity.isVideo(keys[i])){Toast.makeText(this,"Debug 实验仅支持纯照片队列",Toast.LENGTH_LONG).show();return;}
+        }
+        PendingPhotoReturn snapshot=snapshotGallery();
+        if(snapshot==null)return;
+        debugWarmup=new DebugWarmup(keys,position,item.uri,displayedScope,automatic);
+        pendingPhotoReturn=snapshot;
+        if(!openNativeGallery(keys.length,0,i->keys[i],null,0,selected.get(0).uri)){
+            debugWarmup=null;pendingPhotoReturn=null;
+            Toast.makeText(this,"Debug 预热启动失败",Toast.LENGTH_LONG).show();
+        }
+    }
+    private void startDebugTogether(GalleryPhotoList selected,int position,PhotoItem item){
+        if(!BuildConfig.DEBUG||selected!=group||!canLoadGalleryImages()||item==null||item.video||position<0||position>=selected.size())return;
+        long[] keys=new long[selected.size()];
+        for(int i=0;i<keys.length;i++){
+            keys[i]=selected.mediaKeyAt(i);
+            if(MediaIdentity.isVideo(keys[i])){Toast.makeText(this,"Debug 实验仅支持纯照片队列",Toast.LENGTH_LONG).show();return;}
+        }
+        pendingPhotoReturn=snapshotGallery();
+        if(pendingPhotoReturn==null)return;
+        launchingNativeViewer=true;
+        if(!NativeQueueAutoExperiment.launch(this,keys,position)){
+            launchingNativeViewer=false;pendingPhotoReturn=null;
+            Toast.makeText(this,"Debug 自动对照启动失败",Toast.LENGTH_LONG).show();
+        }
+    }
+    private void showDebugWarmupContinue(){
+        DebugWarmup warm=debugWarmup;
+        if(!BuildConfig.DEBUG||warm==null||!warm.left||!active)return;
+        debugWarmup=null;
+        if(warm.scope!=displayedScope||group==null||group.size()!=warm.keys.length){
+            Toast.makeText(this,"Debug 队列状态已变化，取消实验",Toast.LENGTH_LONG).show();return;
+        }
+        for(int i=0;i<warm.keys.length;i++)if(group.mediaKeyAt(i)!=warm.keys[i]){
+            Toast.makeText(this,"Debug 队列顺序已变化，取消实验",Toast.LENGTH_LONG).show();return;
+        }
+        if(warm.automatic){continueDebugWarmup(warm);return;}
+        new AlertDialog.Builder(this).setTitle("Debug：完整队列已返回")
+            .setMessage("请确认首项已显示；继续打开先前选择的目标照片。")
+            .setNegativeButton("取消",null)
+            .setPositiveButton("继续打开目标照片",(d,w)->continueDebugWarmup(warm)).show();
+    }
+    private void continueDebugWarmup(DebugWarmup warm){
+        pendingPhotoReturn=snapshotGallery();
+        if(!openNativeGallery(warm.keys.length,warm.target,i->warm.keys[i],null,0,warm.uri)){
+            pendingPhotoReturn=null;Toast.makeText(this,"Debug 目标启动失败",Toast.LENGTH_LONG).show();
+        }
+    }
+    private void openPhotoNormally(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail){
         long selection=++nativeThumbnailSelection;
         if(!validSelection(selected,position,item,selection))return;
         if(GalleryViewerPolicy.useInternalViewer(selected.size())){
@@ -1155,6 +1236,7 @@ public class MainActivity extends Activity {
     private void resumeMapView(){if(active&&view!=null&&!mapResumed){view.onResume();mapResumed=true;}}
     @Override protected void onResume(){super.onResume();active=true;if(launchingNativeViewer&&displayedScope>=0)showScopeCover();launchingNativeViewer=false;if(view!=null){resumeMapView();resumeExperiment();locateOnColdStart();}}
     @Override protected void onPause(){
+        if(BuildConfig.DEBUG&&debugWarmup!=null&&launchingNativeViewer)debugWarmup.left=true;
         lastExitBack=-1;
         active=false;
         nativeThumbnailSelection++;
