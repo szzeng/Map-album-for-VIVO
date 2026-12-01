@@ -12,6 +12,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -49,6 +50,7 @@ final class PhotoGalleryView extends LinearLayout {
     private final ListView grid;
     private final PhotoRows adapter;
     private boolean oldestFirst;
+    private long diagnosticViewportReady = -1, queueReadyAt = -1;
 
     PhotoGalleryView(Context context,ThumbnailLoader thumbnails,BooleanSupplier canLoad,
                      Runnable close,Consumer<Boolean> changeSort,OpenPhoto openPhoto){
@@ -159,10 +161,20 @@ final class PhotoGalleryView extends LinearLayout {
         sort.setText(order+"  ⇅");
         sortTarget.setContentDescription("照片排序，当前"+order+"，点击切换");
         adapter.setPhotos(photos);
+        queueReadyAt = photos == null ? -1 : SystemClock.elapsedRealtime();
+    }
+
+    void noteViewportPublished() {
+        diagnosticViewportReady = SystemClock.elapsedRealtime();
+    }
+
+    long queueAgeMillis(long now) {
+        return queueReadyAt < 0 ? -1 : now - queueReadyAt;
     }
 
     void showLoading(int totalPhotos){
         adapter.setPhotos(null);
+        queueReadyAt = -1;
         total.setText(number.format(totalPhotos)+" 项媒体");
         sortTarget.setVisibility(View.INVISIBLE);
     }
@@ -370,7 +382,13 @@ final class PhotoGalleryView extends LinearLayout {
                 if(photo==null||!canLoad.getAsBoolean())return;
                 Drawable drawable=getDrawable();
                 Bitmap bitmap=drawable instanceof BitmapDrawable?((BitmapDrawable)drawable).getBitmap():null;
-                if(BuildConfig.DEBUG) NativeQueueDiagnostics.captureClick(getContext(),snapshot,photoIndex,photo.uri,bitmap==null?null:diagnosticThumbnailSource);
+                if (BuildConfig.DEBUG) {
+                    long now = SystemClock.elapsedRealtime();
+                    NativeQueueDiagnostics.captureClick(getContext(), snapshot, photoIndex, photo.uri,
+                            bitmap == null ? null : diagnosticThumbnailSource, now,
+                            diagnosticViewportReady < 0 ? -1 : now - diagnosticViewportReady,
+                            queueAgeMillis(now));
+                }
                 openPhoto.open(snapshot,photoIndex,photo,bitmap);
             });
         }

@@ -18,10 +18,9 @@ android {
         applicationId 'io.github.szzeng.mapalbum'
         minSdk 29
         targetSdk 34
-        versionCode 8
-        versionName '0.4.3'
+        versionCode 9
+        versionName '0.4.4'
         buildConfigField 'boolean', 'ALL_DEVICES_TEST', allDevicesTest.toString()
-        buildConfigField 'boolean', 'NATIVE_QUEUE_EXPERIMENT', 'false'
         buildConfigField 'String', 'BUILD_DATE', '"' + buildDate + '"'
     }
     buildFeatures { buildConfig true }
@@ -38,11 +37,11 @@ android {
     buildTypes {
         debug {
             buildConfigField 'boolean', 'PERSONAL_DEVICE_RELEASE', 'false'
-            buildConfigField 'boolean', 'NATIVE_QUEUE_EXPERIMENT', nativeQueueExperiment.toString()
             if (arm64DebugOnly) ndk.abiFilters 'arm64-v8a'
             if (nativeQueueExperiment) {
                 applicationIdSuffix '.experiment'
-                manifestPlaceholders.mapAlbumLabel = '图迹原生队列实验'
+                versionNameSuffix '-native-timing-test'
+                manifestPlaceholders.mapAlbumLabel = '图迹原生浏览测试'
             } else if (sideBySideDebug) {
                 applicationIdSuffix '.debug'
                 manifestPlaceholders.mapAlbumLabel = '图迹 for VIVO Debug'

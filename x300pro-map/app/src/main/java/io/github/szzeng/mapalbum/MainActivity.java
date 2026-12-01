@@ -878,6 +878,7 @@ public class MainActivity extends Activity {
             iterator.remove();
         }
         viewportDirty=false;
+        if (BuildConfig.DEBUG && panel != null) panel.noteViewportPublished();
         viewportMatches=matches;
         viewportLoaded=visible;
         viewportPhase="标记已更新 · "+(SystemClock.elapsedRealtime()-started)+" ms";
@@ -1035,7 +1036,7 @@ public class MainActivity extends Activity {
     private void openPhoto(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail){
         long selection=++nativeThumbnailSelection;
         if(!validSelection(selected,position,item,selection))return;
-        if(GalleryViewerPolicy.useInternalViewer(selected.size(),BuildConfig.NATIVE_QUEUE_EXPERIMENT)){
+        if(GalleryViewerPolicy.useInternalViewer(selected.size())){
             openPreview(selected,position);
             return;
         }
@@ -1060,6 +1061,18 @@ public class MainActivity extends Activity {
         openSelectedMedia(selected,position,item,thumbnail,0,selection);
     }
     private void openSelectedMedia(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail,int orientation,long selection){
+        if(!validSelection(selected,position,item,selection))return;
+        if (panel != null) {
+            long age = panel.queueAgeMillis(SystemClock.elapsedRealtime());
+            long delay = GalleryViewerPolicy.nativeOpenDelayMillis(age);
+            if (delay > 0) {
+                handler.postDelayed(() -> launchSelectedMedia(selected, position, item, thumbnail, orientation, selection), delay);
+                return;
+            }
+        }
+        launchSelectedMedia(selected, position, item, thumbnail, orientation, selection);
+    }
+    private void launchSelectedMedia(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail,int orientation,long selection){
         if(!validSelection(selected,position,item,selection))return;
         pendingPhotoReturn=snapshotGallery();
         if(openNativeGallery(selected.size(),position,selected::mediaKeyAt,thumbnail,orientation,item.uri))return;

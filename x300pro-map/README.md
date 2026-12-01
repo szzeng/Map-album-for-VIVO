@@ -7,7 +7,7 @@
 ## 工程信息
 
 - applicationId / namespace：`io.github.szzeng.mapalbum`
-- 当前版本：`0.4.3`（versionCode `8`），Release APK 仅支持 ARM64
+- 当前版本：`0.4.4`（versionCode `9`），Release APK 仅支持 ARM64
 - minSdk：29（Android 10）
 - compileSdk：34
 - JDK：17
@@ -22,8 +22,8 @@
 - `MainActivity`：地图主界面、地图类型切换、定位、照片与视频聚合、模式切换和菜单。
 - `PlaceSearch`：地点联想、POI 搜索、搜索历史和地图定位。
 - `PhotoGalleryView`：地图媒体列表与交互。
-- `VivoNativeGalleryLauncher`：从地图单项标记尝试打开 vivo 原生相册。原生队列实验包也用它对照多项队列。
-- `PhotoPreviewActivity`：按地图聚合列表顺序预览媒体，支持切换条目、打开当前原图和通过系统播放器播放当前视频。
+- `VivoNativeGalleryLauncher`：从地图单项标记或聚合列表打开 vivo 原生相册。
+- `PhotoPreviewActivity`：用于启动失败和超大聚合的回退，按地图列表顺序预览媒体。
 - `ThumbnailLoader`：系统缩略图按需加载，32 MiB 有界内存 LRU 缓存，两个后台线程和有界任务队列。
 - `ScreenClusters`：基于屏幕距离的媒体标记聚合。
 - `Appearance`：系统深浅色跟随和手动暗夜模式。
@@ -46,7 +46,7 @@
 
 图库地图功能面向 vivo 手机。X300 Pro（V2502A / PD2502，Android 17）是当前主要实机验证设备；其他 vivo 机型可尝试，但未逐一验证，兼容性取决于系统与图库 Provider 实现。非 vivo 设备不开放图库地图。地图单项标记使用的原生入口主要在相册 11.0.6.8 上验证。
 
-照片、视频和全部媒体模式下，多项聚合均用图迹内置预览打开所选媒体，并保留完整列表和原排序。
+多项聚合优先使用 vivo 原生相册。新列表准备不足 500 毫秒时补足等待，再校验点击项并打开相册。聚合达到 50,000 项时使用图迹内置预览，保留完整列表和原排序。
 
 ## 本地配置
 
