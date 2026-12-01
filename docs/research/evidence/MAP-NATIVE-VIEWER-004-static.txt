@@ -1,0 +1,134 @@
+[ly.n.java 500-520]
+  500     public long C2() {
+  501         boolean zD = this.A0.d();
+  502         as.a.f("LocalAllAlbum", "reload isDirty = " + zD + " mIsMediaTypeChanged = " + this.f110506x + ", mIsSortTypeChanged: " + this.f110507y + ", mForceReload: " + this.f110508z);
+  503         if (zD || this.f110506x || this.f110507y || this.f110508z) {
+  504             this.f62265a = com.vivo.commonlibrary.media.o.g0();
+  505             if (!Y0()) {
+  506                 this.K0 = -1;
+  507                 this.L0 = -1;
+  508                 this.E0 = null;
+  509                 this.f110506x = false;
+  510             }
+  511             W3();
+  512             this.J++;
+  513             Z0.put(this.f110286y0 + CacheUtil.SEPARATOR + this.R0, Long.valueOf(this.J));
+  514             this.f110507y = false;
+  515             this.f110508z = false;
+  516         }
+  517         V2(false);
+  518         return this.f62265a;
+  519     }
+  520 
+
+[ly.n.java 730-742]
+  730     @Override // com.vivo.commonlibrary.media.o
+  731     public void P() {
+  732         com.vivo.data_api.utils.v.g();
+  733         iu.a.b.a(this.I0, OnlineAgentSchema.OnlineDataColumns.BUCKET_ID + this.G, null);
+  734         s0();
+  735     }
+  736 
+  737     @Override // ly.w
+  738     public void P2() {
+  739         this.f110508z = true;
+  740     }
+  741 
+  742     public final void R3(gu.o oVar, int i11, String str) {
+
+[ly.n.java 847-878]
+  847     public final void Y3() {
+  848         long jCurrentTimeMillis = System.currentTimeMillis();
+  849         boolean zT3 = T3();
+  850         if (zT3) {
+  851             this.K0 = L3();
+  852         } else {
+  853             com.vivo.data_api.base.j jVarO3 = O3();
+  854             if (this.f110498p && this.f110497o && this.f110500r != null) {
+  855                 jVarO3.f63269c += " AND _id IN " + this.f110500r.toString().replace("[", Constants.HALF_ANGLE_LEFT).replace("]", Constants.HALF_ANGLE_RIGHT);
+  856             }
+  857             Cursor cursorJ = null;
+  858             try {
+  859                 try {
+  860                     cursorJ = iu.b.j(this.I0, this.f110284w0, W0, jVarO3.f63269c, jVarO3.f63270d, null);
+  861                     if (cursorJ == null) {
+  862                         as.a.v("LocalAllAlbum", "query fail");
+  863                         this.K0 = 0;
+  864                     } else if (cursorJ.moveToNext()) {
+  865                         this.K0 = cursorJ.getInt(0);
+  866                     }
+  867                 } catch (Exception e11) {
+  868                     as.a.i("LocalAllAlbum", "updateCount exception = " + e11);
+  869                 }
+  870                 com.vivo.base_lib.common.o.i(cursorJ);
+  871             } catch (Throwable th2) {
+  872                 com.vivo.base_lib.common.o.i(cursorJ);
+  873                 throw th2;
+  874             }
+  875         }
+  876         com.vivo.data_api.utils.c0.d().e(D0(), this.K0);
+  877         as.a.f("LocalAllAlbum", "updateCount fromThird = " + zT3 + " mCachedCount = " + this.K0 + " cost " + (System.currentTimeMillis() - jCurrentTimeMillis) + "ms");
+  878     }
+
+[ly.n.java 1098-1103]
+ 1098     @Override // ly.w
+ 1099     public void o0() {
+ 1100         super.o0();
+ 1101         this.K0 = -1;
+ 1102     }
+ 1103 
+
+[com.vivo.data_api.base.e.java 549-568]
+  549     public void e(gu.o oVar) {
+  550         com.vivo.commonlibrary.media.o oVarQ = q(oVar);
+  551         if (oVarQ != null) {
+  552             oVarQ.O();
+  553         }
+  554     }
+  555 
+  556     public com.vivo.commonlibrary.media.o f(gu.o oVar) {
+  557         synchronized (y(oVar)) {
+  558             tx.c cVar = (tx.c) this.f63250f.get(oVar.s());
+  559             if (cVar == null) {
+  560                 as.a.v("DataManager", "createMediaObject cannot find media source for path: " + oVar);
+  561                 return null;
+  562             }
+  563             try {
+  564                 com.vivo.commonlibrary.media.o oVarB = cVar.b(oVar);
+  565                 if (oVarB == null) {
+  566                     as.a.v("DataManager", "createMediaObject cannot create media object: " + oVar);
+  567                 }
+  568                 return oVarB;
+
+[com.vivo.data_api.base.e.java 667-696]
+  667     public com.vivo.commonlibrary.media.o q(gu.o oVar) {
+  668         synchronized (y(oVar)) {
+  669             try {
+  670                 if (oVar == null) {
+  671                     as.a.v("DataManager", "getMediaObject path is null");
+  672                     return null;
+  673                 }
+  674                 com.vivo.commonlibrary.media.o oVarP = oVar.p();
+  675                 if (oVarP != null) {
+  676                     return oVarP;
+  677                 }
+  678                 tx.c cVar = (tx.c) this.f63250f.get(oVar.s());
+  679                 if (cVar == null) {
+  680                     as.a.v("DataManager", "getMediaObject cannot find media source for path: " + oVar);
+  681                     return null;
+  682                 }
+  683                 try {
+  684                     com.vivo.commonlibrary.media.o oVarB = cVar.b(oVar);
+  685                     if (oVarB == null) {
+  686                         as.a.v("DataManager", "getMediaObject cannot create media object: " + oVar);
+  687                     }
+  688                     return oVarB;
+  689                 } catch (Throwable th2) {
+  690                     as.a.j("DataManager", "getMediaObject exception in creating media object: " + oVar, th2);
+  691                     return null;
+  692                 }
+  693             } catch (Throwable th3) {
+  694                 throw th3;
+  695             }
+  696         }
+
