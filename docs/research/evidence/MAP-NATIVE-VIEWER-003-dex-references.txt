@@ -1,0 +1,135 @@
+# DEX instruction reference scan; code-unit offsets; APK hashes in report.
+
+[APK 0: private keys and Gallery const-class/string]
+classes.dex Lpo0;->C0 @131 const-string fileManager_sort_list_data_id
+classes.dex Lpo0;->C0 @159 const-string fileManager_Sort_Cateory_List_Position
+classes.dex Lcom/android/filemanager/function2/view/viewhelper/BaseRecentFileFragmentViewHelper6O;->a5 @410 const-string fileManager_Sort_Cateory_List_Position
+classes.dex Lcw1;->j @574 const-string fileManager_sort_list_data_id
+classes2.dex Lcom/android/filemanager/function2/recent/viewhelper/RecentFilesListFragmentViewHelper;->a5 @411 const-string fileManager_Sort_Cateory_List_Position
+classes2.dex Lcom/android/filemanager/function2/view/viewhelper/BaseDiskFragmentViewHelper;->a5 @10 const-string fileManager_sort_list_data_id
+classes2.dex Lcom/android/filemanager/function2/view/viewhelper/BaseDiskFragmentViewHelper;->n8 @157 const-string fileManager_Sort_Cateory_List_Position
+classes2.dex Lcom/android/filemanager/secrecy/filemanager/fragment/BaseOperateFragment;->putIntentExtra @70 const-string fileManager_sort_list_data_id
+classes2.dex Lcom/android/filemanager/secrecy/ui/safebox/safecategorybrowser/SafeRecycleSearchCategoryFragment;->pickPicFromGallery @0 const-string com.android.gallery3d.app.Gallery
+classes2.dex Ljn0;->f @33 const-string com.android.gallery3d.app.Gallery
+classes2.dex Ljs1;->r @705 const-string fileManager_sort_list_data_id
+classes2.dex Lza7;->c @309 const-string com.android.gallery3d.app.Gallery
+
+[APK 0: review action literals]
+classes.dex Lcw1;->a @230 const-string com.vivo.gallery.ACTION_VIEW
+classes.dex Lcw1;->j @158 const-string com.vivo.gallery.ACTION_VIEW
+classes2.dex Lcom/android/filemanager/secrecy/ui/safebox/safecategorybrowser/SafeAlbumFragment$3;->onItemScaleClick @213 const-string com.vivo.gallery.ACTION_VIEW_PRIVACY
+classes2.dex Lcom/android/filemanager/secrecy/ui/safebox/safecategorybrowser/SafeRecycleSearchCategoryFragment;->onFileItemClick @557 const-string com.vivo.gallery.ACTION_VIEW_PRIVACY
+classes3.dex Lw77;->r @205 const-string com.vivo.gallery.ACTION_VIEW
+
+[APK 1: private keys and Gallery const-class/string]
+classes5.dex Lcom/kxk/ugc/video/music/container/fragment/MusicImportExtractFragment$1;->onSingleClick @31 const-string com.android.gallery3d.app.Gallery
+classes5.dex Lcom/kxk/ugc/video/music/container/fragment/MusicImportExtractFragment;->jumpToBaseGallery @31 const-string com.android.gallery3d.app.Gallery
+classes5.dex Lcom/kxk/ugc/video/music/container/fragment/MusicLocalFragment$3;->onSingleClick @31 const-string com.android.gallery3d.app.Gallery
+classes5.dex Lcom/kxk/ugc/video/music/container/fragment/MusicLocalFragment;->jumpToBaseGallery @31 const-string com.android.gallery3d.app.Gallery
+
+[APK 1: review action literals]
+classes3.dex Lcom/android/camera/manager/ActivityStartManager;->gotoGallery @2 const-string com.vivo.gallery.ACTION_VIEW
+classes3.dex Lcom/android/camera/manager/ActivityStartManager;->gotoGallery @6 const-string com.vivo.gallery.camera.ACTION_VIEW
+classes3.dex Lcom/android/camera/manager/ActivityStartManager;->gotoGallery @931 const-string com.vivo.gallery.ACTION_VIEW
+classes3.dex Lcom/android/camera/manager/ActivityStartManager;->gotoGallery @935 const-string com.vivo.gallery.camera.ACTION_VIEW
+classes3.dex Lcom/android/camera/manager/ActivityStartManager;->gotoGallery @949 const-string launch com.vivo.gallery.camera.ACTION_VIEW failed, exception =
+classes3.dex Lcom/android/camera/manager/ActivityStartManager;->gotoGallery @976 const-string launch com.vivo.gallery.ACTION_VIEW failed, 1, exception =
+classes3.dex Lcom/android/camera/manager/ActivityStartManager;->gotoGallery @1007 const-string launch com.vivo.gallery.ACTION_VIEW failed, 2, exception =
+classes4.dex Lcom/android/camera/utils/Utils;->viewUri @163 const-string com.vivo.gallery.ACTION_VIEW
+
+[APK 2: private keys and Gallery const-class/string]
+classes5.dex Lb5/m3;->e @20 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/app/j;->startCollageSelectItems @71 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/app/AlbumPage;->I7 @289 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/app/AlbumPage;->C9 @158 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/app/Gallery;->j4 @2137 const-string local_file_custom_flag
+classes5.dex Lcom/android/gallery3d/app/Gallery;->j4 @2144 const-string fileManager_Sort_Cateory_List_Position
+classes5.dex Lcom/android/gallery3d/app/Gallery;->j4 @2146 const-string fileManager_sort_list_data_id
+classes5.dex Lcom/android/gallery3d/app/Gallery;->j4 @2156 const-string local_file_custom_id_list
+classes5.dex Lcom/android/gallery3d/app/Gallery;->j4 @2165 const-string local_file_custom_index
+classes5.dex Lcom/android/gallery3d/app/Gallery;->onStart @130 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/app/Gallery$c;->onReceive @21 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/app/PhotoPage;->y7 @106 const-string fileManager_sort_list_data_id
+classes5.dex Lcom/android/gallery3d/app/PhotoPage;->G0 @205 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/app/PhotoPage;->a9 @57 const-string fileManager_sort_list_data_id
+classes5.dex Lcom/android/gallery3d/app/SlideshowPage;->P3 @75 const-string fileManager_sort_list_data_id
+classes5.dex Lcom/android/gallery3d/app/Wallpaper;->b @105 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/util/r;->d @234 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/util/r;->e @83 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/vivo/VivoAlbumSetPage$g0;->a @98 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/vivo/albumsetpage/albumsetdetailpage/AlbumSetDetailPage$s;->a @111 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/vivo/cardid/CardIDPage$h$a;->a @15 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/vivo/featured/ui/EffectDescActivity;->l1 @5 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/vivo/memoriesalbum/MemoryAlbumPhotoPage;->P6 @152 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/vivo/pdfppt/AdJustPDFImageActivity$n;->onClick @58 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/vivo/pdfppt/CreatPDForPPTActivity$k;->onClick @68 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lcom/android/gallery3d/vivo/pdfppt/b;->n0 @166 const-string fileManager_sort_list_data_id
+classes5.dex Lh6/r$b;->d @51 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lh6/r$b;->i @48 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lj7/d;->i @37 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Lpb/c;->H @225 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Ls5/a;->b @42 const-string fileManager_sort_list_data_id
+classes5.dex Lv8/e;->P @7 const-class Lcom/android/gallery3d/app/Gallery;
+classes5.dex Ly3/b;->B @66 const-class Lcom/android/gallery3d/app/Gallery;
+classes6.dex Lwb/f;->v @234 const-string fileManager_sort_list_data_id
+classes6.dex Lcom/android/gallery3d/vivo/recommendpage/VivoRecommendPage;->q7 @42 const-class Lcom/android/gallery3d/app/Gallery;
+classes6.dex Lcom/android/gallery3d/vivo/share/ui/SharedAlbumDetailPage;->k5 @112 const-class Lcom/android/gallery3d/app/Gallery;
+classes7.dex Lcom/kxk/ugc/video/music/container/fragment/MusicImportExtractFragment$1;->onSingleClick @31 const-string com.android.gallery3d.app.Gallery
+classes7.dex Lcom/kxk/ugc/video/music/container/fragment/MusicImportExtractFragment;->jumpToBaseGallery @31 const-string com.android.gallery3d.app.Gallery
+classes7.dex Lcom/kxk/ugc/video/music/container/fragment/MusicLocalFragment$3;->onSingleClick @31 const-string com.android.gallery3d.app.Gallery
+classes7.dex Lcom/kxk/ugc/video/music/container/fragment/MusicLocalFragment;->jumpToBaseGallery @31 const-string com.android.gallery3d.app.Gallery
+classes9.dex Lcom/vivo/gallerywidgetmodule/view/WidgetStorageActivity;->C1 @832 const-string com.android.gallery3d.app.Gallery
+classes9.dex Lkz/a;->a @156 const-string fileManager_sort_list_data_id
+classes9.dex Lkz/a;->b @127 const-string fileManager_sort_list_data_id
+classes9.dex Lkz/b;->p @85 const-string fileManager_Sort_Cateory_List_Position
+classes9.dex Lkz/b;->p @107 const-string fileManager_sort_list_data_id
+classes9.dex Lx30/g;->B0 @77 const-string com.android.gallery3d.app.Gallery
+classes9.dex Lx30/g;->D0 @64 const-string com.android.gallery3d.app.Gallery
+
+[APK 2: review action literals]
+classes3.dex Lcom/vivo/vivovideoplay/e0;->H @68 const-string com.vivo.gallery.ACTION_VIEW
+classes5.dex Lcom/android/gallery3d/app/Gallery;->S3 @423 const-string com.android.camera.action.REVIEW
+classes5.dex Lcom/android/gallery3d/app/Gallery;->S3 @431 const-string com.vivo.gallery.ACTION_VIEW
+classes5.dex Lcom/android/gallery3d/app/Gallery;->S3 @439 const-string com.vivo.gallery.camera.ACTION_VIEW
+classes5.dex Lcom/android/gallery3d/app/Gallery;->S3 @447 const-string com.vivo.gallery.ACTION_VIEW_PRIVACY
+classes5.dex Lcom/android/gallery3d/app/Gallery;->onCreate @698 const-string com.android.camera.action.REVIEW
+classes5.dex Lcom/android/gallery3d/app/Gallery;->onCreate @706 const-string com.vivo.gallery.ACTION_VIEW
+classes5.dex Lcom/android/gallery3d/app/Gallery;->onCreate @714 const-string com.vivo.gallery.camera.ACTION_VIEW
+classes5.dex Ls5/a;->b @9 const-string com.vivo.gallery.ACTION_VIEW_PRIVACY
+classes6.dex Lcom/android/gallery3d/vivo/photoLaunch/action/f$b$a;->run @96 const-string com.vivo.gallery.ACTION_VIEW
+classes6.dex Lcom/android/gallery3d/vivo/videotranscode/VideoTranscodeActivity;->onBackPressed @37 const-string com.vivo.gallery.ACTION_VIEW
+classes8.dex Lcom/vivo/aivisionmodule/utils/d;->l @92 const-string com.vivo.gallery.ACTION_VIEW
+classes8.dex Lcom/vivo/aivisionmodule/utils/d;->n @54 const-string com.vivo.gallery.ACTION_VIEW
+classes8.dex Lcom/vivo/collagemodule/PuzzleActivity;->Y2 @4 const-string com.vivo.gallery.ACTION_VIEW
+classes9.dex Lcom/vivo/data_api/utils/y;->d @72 const-string com.vivo.gallery.ACTION_VIEW
+classes9.dex Lcom/vivo/gallery/agent/ui/AgentActivity$a;->a @58 const-string com.vivo.gallery.ACTION_VIEW
+classes9.dex Lcom/vivo/gallery/agent/ui/AgentActivity;->X0 @25 const-string com.vivo.gallery.ACTION_VIEW
+classes9.dex Lkz/b;->p @30 const-string com.vivo.gallery.ACTION_VIEW
+classes9.dex Lx30/g;->D0 @55 const-string com.vivo.gallery.ACTION_VIEW
+classes11.dex Lcom/vivo/photoeditormodule/h;->c @550 const-string com.vivo.gallery.ACTION_VIEW
+classes12.dex Loa0/j;->n @22 const-string com.vivo.gallery.ACTION_VIEW
+
+[gallery PhotoPage const-class references]
+classes5.dex Lcom/android/gallery3d/app/AlbumPage;->E9 @806 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/app/AlbumPage;->onCreate @972 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/app/Gallery;->Y3 @4 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/app/Gallery;->j4 @2600 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/app/PanoramaAlbumPage;->a6 @312 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/app/PanoramaAlbumPage;->onCreate @290 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/vivo/AllItemPage;->W9 @497 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/vivo/NewPageActivity;->M3 @312 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/vivo/GalleryTabActivity;->B4 @12 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/vivo/custombeauty/makemodel/CustomBeautyMakePage;->pickPhoto @118 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/vivo/online/ui/OnlineAlbumPage;->E5 @320 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/vivo/memoriesalbum/MemoryAlbumPhotoPage;->P7 @638 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lcom/android/gallery3d/vivo/page/GridPage;->W3 @245 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lpb/c;->I @260 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Ls5/a;->b @390 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes5.dex Lv8/e;->V @128 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes6.dex Lwb/f;->s @183 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes6.dex Lwb/f;->v @585 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes6.dex Lwb/c;->A @56 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes6.dex Lcom/android/gallery3d/vivo/photoLaunch/action/m1$g;->a @188 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes6.dex Lcom/android/gallery3d/vivo/photoLaunch/action/p0;->u0 @104 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes6.dex Lcom/android/gallery3d/vivo/photosimilar/SimilarPage;->H4 @300 const-class Lcom/android/gallery3d/app/PhotoPage;
+classes6.dex Lcom/android/gallery3d/vivo/share/ui/SharedAlbumDetailPage;->e6 @278 const-class Lcom/android/gallery3d/app/PhotoPage;

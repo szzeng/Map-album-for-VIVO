@@ -1,0 +1,10 @@
+import java.io.*;
+import com.android.tools.smali.dexlib2.*;
+import com.android.tools.smali.dexlib2.iface.*;
+import com.android.tools.smali.dexlib2.iface.instruction.*;
+public class Scan003 {
+ public static void main(String[] args) throws Exception {
+  var c=DexFileFactory.loadDexContainer(new File(args[0]),Opcodes.getDefault());
+  for(String d:c.getDexEntryNames()) for(ClassDef cl:c.getEntry(d).getDexFile().getClasses()) for(Method m:cl.getMethods()) { var impl=m.getImplementation(); if(impl==null) continue; int off=0; for(Instruction in:impl.getInstructions()){ if(in instanceof ReferenceInstruction){String v=((ReferenceInstruction)in).getReference().toString(); for(int i=1;i<args.length;i++) if(v.contains(args[i])) { System.out.println(d+" " +cl.getType()+"->"+m.getName()+" @"+off+" "+in.getOpcode().name+" "+v); break; }} off+=in.getCodeUnits(); }}
+ }
+}

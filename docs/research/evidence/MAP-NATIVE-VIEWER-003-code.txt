@@ -1,0 +1,438 @@
+# JADX 1.5.7 excerpts; generated Java line numbers.
+
+[GalleryTabActivity onCreate 973-993]
+  973     public void onCreate(Bundle bundle) {
+  974         pz.h.f119533a = System.currentTimeMillis();
+  975         as.a.f(this.P0, "onCreate");
+  976         if (!com.android.gallery3d.util.y1.f21754v) {
+  977             st.c.e().c();
+  978         }
+  979         F4();
+  980         setTheme(2131886813);
+  981         super.onCreate(bundle);
+  982         this.f22051o1 = new GallerySideViewStrategy(this.f18281j, this);
+  983         if (ge.l.b()) {
+  984             this.f18285n.t(this);
+  985         }
+  986         boolean z11 = nv.d.x() || nv.d.z();
+  987         this.f22050n1 = z11;
+  988         this.S = z11;
+  989         setContentView(R.layout.gallery_main_sideview_activity);
+  990         if (!e4(bundle)) {
+  991             as.a.f(this.P0, "has no permission");
+  992             return;
+  993         }
+
+[GalleryTabActivity w4 1423-1428]
+ 1423     public final void w4() {
+ 1424         this.f22054r1 = ba.d.A1(l4(), this.f22040d1, this.f22039c1);
+ 1425         androidx.fragment.app.z zVarQ = getSupportFragmentManager().q();
+ 1426         zVarQ.s(R.id.side_content, this.f22054r1);
+ 1427         zVarQ.i();
+ 1428     }
+
+[AllItemPage tap 7903-7916]
+ 7903         @Override // b5.r3
+ 7904         public void h(int i11) {
+ 7905             if (AllItemPage.this.f21845s.l6() || AllItemPage.this.f21845s.k6()) {
+ 7906                 as.a.f("AllItemPage", "onSingleTapUp isViewSwitching");
+ 7907                 return;
+ 7908             }
+ 7909             if (AllItemPage.this.f21833p != 1) {
+ 7910                 if (AllItemPage.this.f21833p != 0) {
+ 7911                     AllItemPage.this.R9(i11);
+ 7912                     return;
+ 7913                 } else {
+ 7914                     AllItemPage.this.ka();
+ 7915                     AllItemPage.this.P7(i11, 0, 1, false, true);
+ 7916                     return;
+
+[AllItemPage W9 2766-2854]
+ 2766     /* JADX INFO: Access modifiers changed from: private */
+ 2767     public void W9(int i11) {
+ 2768         com.android.gallery3d.vivo.c1 c1VarW1;
+ 2769         if (ov.v.a()) {
+ 2770             as.a.i("AllItemPage", "pickPhoto isUnFastClick");
+ 2771             return;
+ 2772         }
+ 2773         com.android.gallery3d.app.b bVar = this.mActivity;
+ 2774         if (bVar == null) {
+ 2775             return;
+ 2776         }
+ 2777         com.android.gallery3d.app.j jVarP = bVar.i2().p();
+ 2778         if (jVarP != null && jVarP.getPageType() != 1) {
+ 2779             as.a.f("AllItemPage", "pickPhoto return,not in AllItemPage");
+ 2780             return;
+ 2781         }
+ 2782         com.android.gallery3d.util.y1.b((com.android.gallery3d.app.i2) this.mActivity.getApplication());
+ 2783         if (this.f21789a2) {
+ 2784             return;
+ 2785         }
+ 2786         com.vivo.base_lib.common.j.b().c(com.vivo.base_lib.common.j.f59391f);
+ 2787         com.vivo.base_lib.common.j.b().c(com.vivo.base_lib.common.j.f59392g);
+ 2788         if (this.S0 || !a9()) {
+ 2789             this.f21845s.u4();
+ 2790         }
+ 2791         hy.n nVarS = this.f21830o.s(i11);
+ 2792         if (nVarS == null) {
+ 2793             as.a.k("AllItemPage", "-pickPhoto slotIndex nulll");
+ 2794             return;
+ 2795         }
+ 2796         View view = this.f21864y;
+ 2797         if (view != null) {
+ 2798             view.setVisibility(8);
+ 2799         }
+ 2800         as.a.k("AllItemPage", "-pickPhoto slotIndex = " + i11 + ", filapath = " + nVarS.O0());
+ 2801         com.android.gallery3d.ui.u uVar = this.f21845s;
+ 2802         if (uVar != null) {
+ 2803             uVar.b5();
+ 2804         }
+ 2805         if (!this.S0) {
+ 2806             this.R0.o(mc.e.b().d(), true);
+ 2807         }
+ 2808         Bundle bundle = new Bundle();
+ 2809         bundle.putInt("index-hint", i11);
+ 2810         bundle.putInt("media-items-size", this.f21830o.u().c());
+ 2811         Rect rectB5 = this.f21845s.B5(i11, this.f21843r1);
+ 2812         boolean z11 = false;
+ 2813         if (getSideView() != null && getSideView().R() && !y3.b.j1(this.mActivity)) {
+ 2814             rectB5.offset(getSideView().getMainSideWidth(), 0);
+ 2815         }
+ 2816         if (this.f21835p1) {
+ 2817             rectB5 = be.d.c(rectB5, nVarS.h2(), nVarS.V0());
+ 2818         }
+ 2819         bundle.putParcelable("open-animation-rect", rectB5);
+ 2820         bundle.putString("media-set-path", this.f21824m.toString());
+ 2821         bundle.putString("media-item-path", nVarS.getPath().toString());
+ 2822         bundle.putInt("albumpage-transition", 1);
+ 2823         bundle.putInt("bg-create-from", 1);
+ 2824         bundle.putInt("bg-page-height", this.f21845s.k1());
+ 2825         bundle.putInt("bg-page-width", this.f21845s.q1());
+ 2826         bundle.putParcelable("bg-page-rect", this.f21845s.V0());
+ 2827         bundle.putInt("bg-page-scroll-Y", this.f21845s.g2());
+ 2828         bundle.putInt("bg-page-scroll-X", this.f21845s.e2());
+ 2829         bundle.putString("photopage_from", "photogallery");
+ 2830         bundle.putBoolean("show_screen_icon", !Y8());
+ 2831         bundle.putInt("media-item-width", nVarS.h2());
+ 2832         bundle.putInt("media-item-height", nVarS.V0());
+ 2833         bundle.putInt("media-item-rotation", nVarS.L1());
+ 2834         bundle.putInt("scroll-y", this.f21818k0);
+ 2835         bundle.putInt("enter_photo_page_title_color", (!a9() || this.S0) ? z8() : R.color.transparent);
+ 2836         if (a9() && !this.S0) {
+ 2837             z11 = true;
+ 2838         }
+ 2839         bundle.putBoolean("Source_Page_Is_Immersion", z11);
+ 2840         this.mActivity.h3(true);
+ 2841         this.mActivity.t3(this.f21845s);
+ 2842         bundle.putBoolean("get-multi", this.mIsFromSelection);
+ 2843         if (this.mIsFromSelection) {
+ 2844             bundle.putLong("multi_cache_key", this.mCacheKeyMultiSelect);
+ 2845         }
+ 2846         bundle.putString("folder_name", com.android.gallery3d.util.m3.c(R.string.folder_AllItemPage_chinese));
+ 2847         AnimatorSet animatorSet = this.f21832o2;
+ 2848         if (animatorSet != null) {
+ 2849             animatorSet.cancel();
+ 2850         }
+ 2851         this.f21798d2 = true;
+ 2852         this.mStateManager.b0(PhotoPage.class, 1, bundle);
+ 2853         this.f21830o.L();
+ 2854         com.android.gallery3d.ui.u uVar2 = this.f21845s;
+
+[AllItemPage X8 2877-2904]
+ 2877
+ 2878     private void X8(Bundle bundle) {
+ 2879         String strG = qx.c.g(this.mActivity.O1().B(91983), 64);
+ 2880         this.f21824m = gu.o.b(strG);
+ 2881         ya();
+ 2882         a4.a aVar = new a4.a(0, this.mActivity, this, B8(), false, this.f21845s.X1());
+ 2883         this.f21830o = aVar;
+ 2884         aVar.V(this);
+ 2885         ly.w wVarB8 = B8();
+ 2886         this.f21827n = wVarB8;
+ 2887         if (wVarB8 == null) {
+ 2888             com.vivo.base_lib.common.o.v("DAY_PAGE_4 MediaSet is null. Path = %s", this.f21824m);
+ 2889         }
+ 2890         u7.b.J().e0(strG);
+ 2891         this.f21855v.r0(this.f21827n);
+ 2892         this.f21855v.s0(this.f21824m);
+ 2893         ly.w wVar = this.f21827n;
+ 2894         if (wVar instanceof ly.j0) {
+ 2895             ((ly.j0) wVar).S4(!this.S0);
+ 2896         }
+ 2897         Ha();
+ 2898         this.f21821l.T4(this.f21830o, this.S0, this.f21833p);
+ 2899         this.f21821l.R4(this.f21845s.q5().V1(getWindowLayoutManager().j()));
+ 2900         this.f21845s.I7(this.mScreenHeight);
+ 2901         this.f21842r0 = this.mActivity.O1();
+ 2902         this.Y = this.f21830o.u().b().f63232b;
+ 2903         yb(true);
+ 2904         as.a.f("AllItemPage", "mSortCheckedIndex=" + this.Y);
+
+[StateManager b0 456-507]
+  456     public void b0(Class cls, int i11, Bundle bundle) {
+  457         boolean zP;
+  458         if (ov.v.b("StateManager")) {
+  459             as.a.f("StateManager", "startStateForResult isFastClick ");
+  460             return;
+  461         }
+  462         as.a.k("StateManager", "startStateForResult " + cls + ", " + i11);
+  463         try {
+  464             j jVar = (j) cls.newInstance();
+  465             if (jVar == null) {
+  466                 as.a.v("StateManager", "startStateForResult--null==state");
+  467                 return;
+  468             }
+  469             jVar.initialize(this.f17940b, bundle);
+  470             j.t tVar = new j.t();
+  471             jVar.mResult = tVar;
+  472             tVar.f18046a = i11;
+  473             boolean z11 = false;
+  474             if (!this.f17941c.isEmpty()) {
+  475                 j jVarP = p();
+  476                 if (jVarP != null) {
+  477                     boolean zD = d(jVar, jVarP, bundle);
+  478                     boolean zE = e(bundle);
+  479                     zP = d3.p(bundle);
+  480                     as.a.k("StateManager", "useOneShotAnim:" + zP);
+  481                     if (zD) {
+  482                         as.a.f("StateManager", "startStateForResult useScaleAnim=" + zD);
+  483                         this.f17943e = jVarP;
+  484                     } else {
+  485                         jVarP.mReceivedResults = jVar.mResult;
+  486                         if (zE) {
+  487                             T(jVarP, jVar, new d(this, jVarP));
+  488                         } else {
+  489                             as.a.f("StateManager", "startStateForResult top.pause()");
+  490                             jVarP.pause();
+  491                             if (!zP) {
+  492                                 jVarP.updateVisible(false);
+  493                             }
+  494                         }
+  495                     }
+  496                     z11 = zE;
+  497                 }
+  498                 I(bundle, jVar);
+  499                 jVar.create(bundle, null);
+  500                 jVar.resume();
+  501                 if (z11) {
+  502                     U(jVar);
+  503                 } else if (zP) {
+  504                     R(jVar);
+  505                 }
+  506             }
+  507             this.f17942d = jVar.mResult;
+
+[Gallery private forwarding 1439-1478]
+ 1439         this.f17328g1 = zB4 ? "screenshot" : this.f17328g1;
+ 1440         bundle.putString("media-item-path", oVarJ.toString());
+ 1441         bundle.putString("photopage_from", this.f17328g1);
+ 1442         bundle.putBoolean("SingleItemOnly", z13);
+ 1443         bundle.putBoolean("isViewIntent", true);
+ 1444         bundle.putBoolean("from-filesafe", zB2);
+ 1445         bundle.putString("title-filesafe", strU);
+ 1446         bundle.putBoolean("from-smartshot", ov.e1.b(intent, "from-smartshot", false));
+ 1447         bundle.putBoolean("fromScreenshot", zB4);
+ 1448         bundle.putBoolean("custom_show_phototrack", ov.e1.b(intent, "custom_show_phototrack", false));
+ 1449         bundle.putBoolean("support_multi_share", ov.e1.b(intent, "support_multi_share", false));
+ 1450         bundle.putString("edit-agent-json", ov.e1.u(intent, "edit-agent-json"));
+ 1451         bundle.putString("original_media_uri", ov.e1.u(intent, "original_media_uri"));
+ 1452         bundle.putParcelable("open-animation-rect", ov.e1.r(intent, "open-animation-rect"));
+ 1453         bundle.putInt("media-item-width", ov.e1.k(intent, "media-item-width", 0));
+ 1454         bundle.putInt("media-item-height", ov.e1.k(intent, "media-item-height", 0));
+ 1455         bundle.putInt("media-item-rotation", ov.e1.k(intent, "media-item-rotation", 0));
+ 1456         bundle.putFloat("corner_radius", ov.e1.i(intent, "corner_radius", 0.0f));
+ 1457         String stringExtra3 = intent.getStringExtra("cinematic_child_views");
+ 1458         if (stringExtra3 != null) {
+ 1459             bundle.putString("cinematic_child_views", stringExtra3);
+ 1460         }
+ 1461         if (ov.e1.b(intent, "local_file_custom_flag", false)) {
+ 1462             bundle.putBoolean("fileManager_Sort_Cateory", true);
+ 1463             bundle.putIntegerArrayList("fileManager_sort_list_data_id", ov.e1.o(intent, "local_file_custom_id_list"));
+ 1464             bundle.putInt("fileManager_Sort_Cateory_List_Position", ov.e1.k(intent, "local_file_custom_index", 0));
+ 1465         } else if (ov.e1.b(intent, "fileManager_Sort_Cateory", false)) {
+ 1466             bundle.putBoolean("fileManager_Sort_Cateory", true);
+ 1467             bundle.putIntegerArrayList("fileManager_sort_list_data_id", ov.e1.o(intent, "fileManager_sort_list_data_id"));
+ 1468             bundle.putInt("fileManager_Sort_Cateory_List_Position", ov.e1.k(intent, "fileManager_Sort_Cateory_List_Position", 0));
+ 1469         }
+ 1470         if (!z13) {
+ 1471             if (oVarQ2 != null) {
+ 1472                 bundle.putString("media-set-path", oVarQ2.toString());
+ 1473             }
+ 1474             if (ov.e1.b(intent, "treat-back-as-up", false)) {
+ 1475                 as.a.k("Gallery", "Gallery:startViewAction@ treat back as up!!");
+ 1476                 bundle.putBoolean("treat-back-as-up", true);
+ 1477             }
+ 1478         }
+
+[PhotoPage y7 2310-2395]
+ 2310                 as.a.f("PhotoPage", "PhotoPage.initializeData createMediaSet mSetPathString:" + this.E);
+ 2311                 this.E = "/filter/delete/{" + this.E + VectorFormat.DEFAULT_SUFFIX;
+ 2312                 if (wVarU != null) {
+ 2313                     this.f17600l = new ly.k(gu.o.b(this.E), wVarU);
+ 2314                 } else {
+ 2315                     this.f17600l = (ly.k) this.mActivity.O1().h(this.E);
+ 2316                 }
+ 2317             } else {
+ 2318                 this.E = "/filter/delete/{" + this.E + VectorFormat.DEFAULT_SUFFIX;
+ 2319                 this.f17600l = (ly.k) this.mActivity.O1().u(this.E);
+ 2320             }
+ 2321             ly.k kVar2 = this.f17600l;
+ 2322             if (kVar2 == null) {
+ 2323                 as.a.v("PhotoPage", "failed to restore " + this.E);
+ 2324                 if (this.mStateManager.o() > 1) {
+ 2325                     this.mStateManager.k(this);
+ 2326                     return;
+ 2327                 } else {
+ 2328                     this.mActivity.finish();
+ 2329                     return;
+ 2330                 }
+ 2331             }
+ 2332             if (this.f17631u0) {
+ 2333                 kVar2.S2(true, this.f17634v0, true);
+ 2334                 this.f17600l.J2(z11);
+ 2335             } else {
+ 2336                 PhotoPageParams photoPageParams4 = this.f17628t0;
+ 2337                 if (photoPageParams4.f17730j1 || photoPageParams4.f17733k1) {
+ 2338                     kVar2.S2(false, this.f17634v0, true);
+ 2339                     if (this.f17628t0.f17730j1) {
+ 2340                         SafeBoxFileManager.w(new i0());
+ 2341                         SafeBoxFileManager.x(this.f17600l);
+ 2342                     }
+ 2343                 } else if (!jc.c.e(photoPageParams4) && !jc.c.c(this.f17628t0)) {
+ 2344                     this.f17600l.S2(false, null, true);
+ 2345                 }
+ 2346             }
+ 2347             if (oVarB == null) {
+ 2348                 int iK1 = this.f17600l.k1();
+ 2349                 if (iK1 <= 0) {
+ 2350                     return;
+ 2351                 }
+ 2352                 if (this.f17603m >= iK1) {
+ 2353                     this.f17603m = 0;
+ 2354                 }
+ 2355                 i11 = 1;
+ 2356                 oVarB = ((hy.n) this.f17600l.i1(this.f17603m, 1).get(0)).getPath();
+ 2357             } else {
+ 2358                 i11 = 1;
+ 2359             }
+ 2360             gu.o oVar2 = oVarB;
+ 2361             if (this.f17600l != null && this.f17628t0.Z) {
+ 2362                 long longExtra = this.mActivity.getIntent().getLongExtra(MediaFirstFrameInfo.START_TIME, 0L);
+ 2363                 long longExtra2 = this.mActivity.getIntent().getLongExtra(MediaFirstFrameInfo.END_TIME, 0L);
+ 2364                 this.f17600l.N2(longExtra, longExtra2);
+ 2365                 long[] longArrayExtra = this.mActivity.getIntent().getLongArrayExtra("secure_photos");
+ 2366                 this.f17600l.g3(longArrayExtra);
+ 2367                 as.a.f("PhotoPage", "startTime = " + longExtra + ", endTime = " + longExtra2 + ", securePhotoList.size = " + longArrayExtra);
+ 2368             }
+ 2369             PhotoPageParams photoPageParams5 = this.f17628t0;
+ 2370             hy.n nVar = (photoPageParams5.f17730j1 || photoPageParams5.f17733k1) ? null : (hy.n) this.mActivity.O1().q(oVar2);
+ 2371             if (this.f17631u0) {
+ 2372                 ArrayList arrayList3 = this.f17634v0;
+ 2373                 if (arrayList3 != null) {
+ 2374                     this.f17624s = arrayList3.size();
+ 2375                     if (nVar != null) {
+ 2376                         Iterator it = this.f17634v0.iterator();
+ 2377                         i12 = 0;
+ 2378                         while (it.hasNext()) {
+ 2379                             if (nVar.W0() == ((Integer) it.next()).intValue()) {
+ 2380                                 break;
+ 2381                             } else {
+ 2382                                 i12++;
+ 2383                             }
+ 2384                         }
+ 2385                     } else {
+ 2386                         i12 = 0;
+ 2387                     }
+ 2388                 } else {
+ 2389                     i12 = 0;
+ 2390                 }
+ 2391                 this.f17603m = i12;
+ 2392             }
+ 2393             int i18 = this.f17624s;
+ 2394             x3 x3Var2 = new x3(this, this.f17587h, this.f17600l, oVar2, this.f17603m, i18 <= 0 ? i11 : i18, false, this.f17628t0.f17709d, this.f17610o1, k0Var);
+ 2395             x3Var2.j2(z11);
+
+[FileManager a5 3292-3304]
+ 3292     @Override // com.android.filemanager.function2.base.viewhelper.BaseOperateFragmentViewHelper
+ 3293     public void a5(Intent intent) {
+ 3294         if (!TextUtils.equals(intent.getType(), "image/*")) {
+ 3295             if (TextUtils.equals(intent.getType(), "video/*")) {
+ 3296                 List list = this.r2;
+ 3297                 if (list == null || list.isEmpty() || this.r2.size() > 50000) {
+ 3298                     return;
+ 3299                 }
+ 3300                 intent.putExtra("fileManager_Sort_Cateory", true);
+ 3301                 intent.putIntegerArrayListExtra("fileManager_sort_list_data_id", (ArrayList) this.r2);
+ 3302                 if (e3()) {
+ 3303                     n8(intent, this.r2);
+ 3304                     return;
+
+[FileManager image queue 3333-3344]
+ 3333         if (!so0.e(this.t2)) {
+ 3334             if (this.t2.size() > 50000) {
+ 3335                 return;
+ 3336             }
+ 3337             intent.putExtra("fileManager_Sort_Cateory", true);
+ 3338             intent.putIntegerArrayListExtra("fileManager_sort_list_data_id", (ArrayList) this.t2);
+ 3339         }
+ 3340         o73.e("BaseDiskFragmentViewHelper", "uri =" + intent.getData().getPath());
+ 3341         if (e3()) {
+ 3342             n8(intent, this.t2);
+ 3343             return;
+ 3344         }
+
+[FileManager open 1208-1233]
+ 1208                         if (aq.k("com.vivo.smartoffice")) {
+ 1209                             intentA.setPackage("com.vivo.smartoffice");
+ 1210                         } else {
+ 1211                             intentA.setPackage("com.yozo.vivo.office");
+ 1212                         }
+ 1213                     } else if (!fo3.c().a) {
+ 1214                         intentA.setPackage("com.vivo.browser");
+ 1215                     }
+ 1216                 }
+ 1217                 List list = f;
+ 1218                 if (so0.e(list)) {
+ 1219                     list = e;
+ 1220                 }
+ 1221                 if (!so0.e(list) && list.size() < 50000) {
+ 1222                     ArrayList<Integer> arrayList = new ArrayList<>();
+ 1223                     for (int i = 0; i < list.size(); i++) {
+ 1224                         BaseFileWrapper baseFileWrapper2 = (BaseFileWrapper) list.get(i);
+ 1225                         if (baseFileWrapper2 != null && !baseFileWrapper2.isHeader() && (dataId = (int) baseFileWrapper2.getDataId()) > 0) {
+ 1226                             arrayList.add(Integer.valueOf(dataId));
+ 1227                         }
+ 1228                     }
+ 1229                     if (!so0.e(arrayList)) {
+ 1230                         intentA.putExtra("fileManager_Sort_Cateory", true);
+ 1231                         intentA.putIntegerArrayListExtra("fileManager_sort_list_data_id", arrayList);
+ 1232                     }
+ 1233                 }
+
+[Camera gotoGallery 403-428]
+  403             bundle.putBoolean(KEY_SHOW_REFERENCE_IN_CAMERA, !z13);
+  404             Log.d(tag, "Start Boost");
+  405             CameraActivity cameraActivity = (CameraActivity) activity;
+  406             EventTypeBoost eventTypeBoost = EventTypeBoost.EVENT_BOOST_CPUFREQ_TOGALLERY;
+  407             Boolean bool = Boolean.TRUE;
+  408             cameraActivity.sendEvent(p6.a.m(eventTypeBoost, bool, 5));
+  409             cameraActivity.sendEvent(p6.a.m(EventTypeBoost.EVENT_BOOST_CPUFREQ, bool, 5));
+  410             if (FeatureManager.instance.checkGallerySupportNewReference(activity, false).booleanValue()) {
+  411                 try {
+  412                     launchGalleryReview(Utils.REVIEW_ACTION_NEW, uri, bundle, activity);
+  413                 } catch (ActivityNotFoundException e11) {
+  414                     Log.d(TAG, "launch com.vivo.gallery.camera.ACTION_VIEW failed, exception = " + e11);
+  415                     try {
+  416                         launchGalleryReview(Utils.REVIEW_ACTION_OLD, uri, bundle, activity);
+  417                     } catch (ActivityNotFoundException e12) {
+  418                         Log.e(TAG, "launch com.vivo.gallery.ACTION_VIEW failed, 1, exception = " + e12);
+  419                         launchGalleryException(activity);
+  420                     }
+  421                 }
+  422             } else {
+  423                 try {
+  424                     launchGalleryReview(Utils.REVIEW_ACTION_OLD, uri, bundle, activity);
+  425                 } catch (ActivityNotFoundException e13) {
+  426                     Log.e(TAG, "launch com.vivo.gallery.ACTION_VIEW failed, 2, exception = " + e13);
+  427                     launchGalleryException(activity);
+  428                 }

@@ -1,0 +1,743 @@
+# Targeted JADX 1.5.7; generated Java line numbers; filemanager APK hash in MAP-NATIVE-VIEWER-003.
+
+[ImageTimeAxisFragment creates helper 12-39]
+   12 /* JADX INFO: loaded from: classes2.dex */
+   13 public class ImageTimeAxisFragment extends BaseLogicTabFragment<ImageTimeAxisFragmentViewHelper> {
+   14     @Override // com.android.filemanager.function2.view.base.basefragment.BaseLogicTabFragment
+   15     public final List C() {
+   16         py pyVar = this.a;
+   17         return pyVar != null ? ((ImageTimeAxisFragmentViewHelper) pyVar).U2() : new ArrayList();
+   18     }
+   19
+   20     @Override // com.android.filemanager.function2.view.base.basefragment.BaseLogicTabFragment
+   21     public final RecyclerView D() {
+   22         py pyVar = this.a;
+   23         if (pyVar != null) {
+   24             return ((ImageTimeAxisFragmentViewHelper) pyVar).k0;
+   25         }
+   26         return null;
+   27     }
+   28
+   29     @Override // com.android.filemanager.function2.view.base.basefragment.BaseLogicTabFragment
+   30     public final void G(int i) {
+   31         py pyVar = this.a;
+   32         if (pyVar != null) {
+   33             ((ImageTimeAxisFragmentViewHelper) pyVar).h5(i);
+   34         }
+   35     }
+   36
+   37     @Override // com.android.filemanager.function2.base.view.CommonBaseFragment, com.android.filemanager.ability.processize.base.BaseFragment
+   38     public void s(Bundle bundle, BaseFragment baseFragment) {
+   39         this.a = new ImageTimeAxisFragmentViewHelper(this);
+
+[ImageTimeAxisFragmentViewHelper inheritance 81-90]
+   81 /* JADX INFO: compiled from: r8-map-id-a07e20fe6c6b859c966facc214a0e4c1b57d2db966ca0e119976ceaba0ab054d */
+   82 /* JADX INFO: loaded from: classes2.dex */
+   83 public class ImageTimeAxisFragmentViewHelper extends BaseLogicTabFragmentViewHelper<y84, ImageTimeAxisPresenter, ImageTimeAxisFragment> implements vp2 {
+   84     public final zk0 A2;
+   85     public VListPopupWindow r2;
+   86     public boolean s2;
+   87     public final ArrayList t2;
+   88     public xc u2;
+   89     public boolean v2;
+   90     public boolean w2;
+
+[BaseOperate handler message 170 1285-1310]
+ 1285             return;
+ 1286         }
+ 1287         int i2 = 1;
+ 1288         if (i == 170) {
+ 1289             if (!d2()) {
+ 1290                 o73.e("BaseOperateFragmentViewHelper", "handleMessage open file fragment is not attach");
+ 1291                 return;
+ 1292             }
+ 1293             Intent intent = (Intent) message.obj;
+ 1294             if (intent != null) {
+ 1295                 try {
+ 1296                     a5(intent);
+ 1297                     if (TextUtils.equals(intent.getType(), "application/vnd.android.package-archive")) {
+ 1298                         Bundle extras = intent.getExtras();
+ 1299                         if (extras == null) {
+ 1300                             extras = new Bundle();
+ 1301                         }
+ 1302                         if (!extras.containsKey("call_package_name")) {
+ 1303                             extras.putString("call_package_name", CommonApplication.b.getPackageName());
+ 1304                         }
+ 1305                         if (!extras.containsKey("is_system_app")) {
+ 1306                             extras.putBoolean("is_system_app", true);
+ 1307                         }
+ 1308                         intent.putExtras(extras);
+ 1309                     }
+ 1310                     if (!TextUtils.equals(intent.getPackage(), "com.android.bbksoundrecorder")) {
+
+[BaseLogic a5 1713-1720]
+ 1713
+ 1714     @Override // com.android.filemanager.function2.base.viewhelper.BaseOperateFragmentViewHelper
+ 1715     public void a5(Intent intent) {
+ 1716         js1.s(e3(), this.l0, intent, this.A0, Z2());
+ 1717         if (ab7.c().d() && (W1() instanceof IPhoneAlbumFilesClassifyFragment)) {
+ 1718             intent.putExtra("fileManager_from_vdfs_current_album", this.o0);
+ 1719         }
+ 1720     }
+
+[BaseLogic t6 replaces data list 2570-2593]
+ 2570         BottomToolbar bottomToolbar;
+ 2571         BaseFileWrapper baseFileWrapper;
+ 2572         BaseFileWrapper baseFileWrapper2;
+ 2573         int i = 1;
+ 2574         yv1.c(this.e1, true);
+ 2575         int i2 = 0;
+ 2576         if ((Q5() || this.s0) && (bottomToolbar = this.q0) != null) {
+ 2577             bottomToolbar.setIsImageFolderMode(false);
+ 2578         }
+ 2579         if (so0.e(list)) {
+ 2580             d6(str);
+ 2581             V6();
+ 2582             this.l0.clear();
+ 2583             I0();
+ 2584             G2();
+ 2585             VSmartRefreshLayout vSmartRefreshLayout = this.w0;
+ 2586             if (vSmartRefreshLayout != null) {
+ 2587                 ((ViewGroup.MarginLayoutParams) vSmartRefreshLayout.getLayoutParams()).bottomMargin = 0;
+ 2588             }
+ 2589         } else {
+ 2590             this.l0.clear();
+ 2591             this.l0.addAll(list);
+ 2592             if (h2() && !j2() && !so0.e(this.l0)) {
+ 2593                 Z6();
+
+[js1.r guard and mime 463-489]
+  463     /* JADX WARN: Code duplicated, block: B:106:0x0251  */
+  464     /* JADX WARN: Code duplicated, block: B:51:0x010e  */
+  465     public static ArrayList r(List list, Intent intent, boolean z) {
+  466         Uri data;
+  467         boolean z2;
+  468         int i;
+  469         File file;
+  470         String strSubstring;
+  471         Uri uriD;
+  472         o73.a("FileHelper", "putExtraOpenFileIntent isFromDistributed:" + z);
+  473         ArrayList<String> arrayList = null;
+  474         if (so0.e(list)) {
+  475             o73.a("FileHelper", "==putExtraOpenFileIntent==" + intent);
+  476             return null;
+  477         }
+  478         if (list.size() >= 50000) {
+  479             o73.a("FileHelper", "==putExtraOpenFileIntent=size is too large=");
+  480             return null;
+  481         }
+  482         boolean zEquals = TextUtils.equals("image/*", intent.getType());
+  483         boolean zEquals2 = TextUtils.equals("video/*", intent.getType());
+  484         if (!zEquals && !zEquals2) {
+  485             o73.a("FileHelper", "==putExtraOpenFileIntent=size not open image or video=");
+  486             return null;
+  487         }
+  488         if ((!z || f64.x()) && zEquals && (data = intent.getData()) != null && !"media".equalsIgnoreCase(data.getAuthority())) {
+  489             Bundle bundle = new Bundle();
+
+[js1.r ID extraction and dispatch 627-655]
+  627             z2 = zEquals;
+  628             i = 0;
+  629         }
+  630         ArrayList<Integer> arrayList4 = new ArrayList<>();
+  631         intent.putExtra("fileManager_Sort_Cateory", true);
+  632         for (int i2 = i; i2 < list.size(); i2++) {
+  633             BaseFileWrapper baseFileWrapper3 = (BaseFileWrapper) list.get(i2);
+  634             if (baseFileWrapper3 != null && !baseFileWrapper3.isHeader()) {
+  635                 int dataId = (int) baseFileWrapper3.getDataId();
+  636                 if (!z2 || baseFileWrapper3.getFileType() == 1) {
+  637                     if ((!zEquals2 || baseFileWrapper3.getFileType() == 3) && dataId > 0) {
+  638                         arrayList4.add(Integer.valueOf(dataId));
+  639                     }
+  640                 }
+  641             }
+  642         }
+  643         intent.putIntegerArrayListExtra("fileManager_sort_list_data_id", arrayList4);
+  644         return arrayList4;
+  645     }
+  646
+  647     public static void s(boolean z, List list, Intent intent, BaseFileWrapper baseFileWrapper, DdsDeviceInfo ddsDeviceInfo) {
+  648         if (ddsDeviceInfo == null) {
+  649             ddsDeviceInfo = ab7.c().b();
+  650         }
+  651         if (z && (f64.D() || gw1.S())) {
+  652             po0.C0(list, intent, baseFileWrapper, d3.i(ddsDeviceInfo));
+  653         } else {
+  654             r(list, intent, z);
+  655         }
+
+[cw1.j possible earlier injection 1215-1233]
+ 1215                     }
+ 1216                 }
+ 1217                 List list = f;
+ 1218                 if (so0.e(list)) {
+ 1219                     list = e;
+ 1220                 }
+ 1221                 if (!so0.e(list) && list.size() < 50000) {
+ 1222                     ArrayList<Integer> arrayList = new ArrayList<>();
+ 1223                     for (int i = 0; i < list.size(); i++) {
+ 1224                         BaseFileWrapper baseFileWrapper2 = (BaseFileWrapper) list.get(i);
+ 1225                         if (baseFileWrapper2 != null && !baseFileWrapper2.isHeader() && (dataId = (int) baseFileWrapper2.getDataId()) > 0) {
+ 1226                             arrayList.add(Integer.valueOf(dataId));
+ 1227                         }
+ 1228                     }
+ 1229                     if (!so0.e(arrayList)) {
+ 1230                         intentA.putExtra("fileManager_Sort_Cateory", true);
+ 1231                         intentA.putIntegerArrayListExtra("fileManager_sort_list_data_id", arrayList);
+ 1232                     }
+ 1233                 }
+
+[ImageTimeAxisPresenter time image query 17-40]
+   17     public ImageTimeAxisPresenter(py pyVar, p30 p30Var) {
+   18         xq0 xq0VarC2;
+   19         super(pyVar);
+   20         this.c = CategoryType.picture;
+   21         this.f = p30Var.a("show_inter_disk_only");
+   22         this.i = g() || p30Var.a("filter_private_data");
+   23         if (!(pyVar instanceof CommonBaseFragmentViewHelper) || (xq0VarC2 = ((CommonBaseFragmentViewHelper) pyVar).c2()) == null) {
+   24             return;
+   25         }
+   26         cs3 cs3Var = xq0VarC2.l;
+   27         if (cs3Var.d() != null) {
+   28             this.g = ((ud5) cs3Var.d()).e;
+   29             this.k = ((ud5) cs3Var.d()).i;
+   30         }
+   31     }
+   32
+   33     @Override // com.android.filemanager.function2.classify.present.CategoryClassifyPresenter
+   34     public Bundle l() {
+   35         Bundle bundleJ = d53.j(this.c, false, this.f, 200, this.e, new boolean[]{false, false}, this.i);
+   36         bundleJ.putBoolean("is_time_image", true);
+   37         bundleJ.putBoolean("key_is_selector_tab_limited", this.g);
+   38         bundleJ.putStringArrayList("key_selector_mimetype_list", this.k);
+   39         return bundleJ;
+   40     }
+
+[CategoryClassifyPresenter local work 24-58]
+   24     public void b() {
+   25         DdsDeviceInfo ddsDeviceInfoZ2;
+   26         long j;
+   27         super.b();
+   28         StringBuilder sb = new StringBuilder("loadData: categoryType=");
+   29         sb.append(this.c);
+   30         sb.append(" mIsFirstBatch=");
+   31         boolean zE3 = false;
+   32         h11.A(sb, this.b != null, "CategoryClassifyPresenter");
+   33         py pyVar = this.a;
+   34         if (pyVar instanceof PluginModuleFragmentViewHelper) {
+   35             PluginModuleFragmentViewHelper pluginModuleFragmentViewHelper = (PluginModuleFragmentViewHelper) pyVar;
+   36             ddsDeviceInfoZ2 = pluginModuleFragmentViewHelper.Z2();
+   37             zE3 = pluginModuleFragmentViewHelper.e3();
+   38         } else {
+   39             ddsDeviceInfoZ2 = null;
+   40         }
+   41         if (this.b != null) {
+   42             hm7.b().f(this.b);
+   43         }
+   44         if (!zE3) {
+   45             this.e = System.currentTimeMillis();
+   46             Bundle bundleL = l();
+   47             Bundle bundleL2 = l();
+   48             WorkDirective workDirective = new WorkDirective(1, 33554432L);
+   49             gl3 gl3Var = new gl3(bundleL);
+   50             gl3 gl3Var2 = new gl3(bundleL2);
+   51             ArrayList arrayList = new ArrayList();
+   52             arrayList.add(gl3Var);
+   53             arrayList.add(gl3Var2);
+   54             workDirective.setExtraConditions(arrayList);
+   55             this.b = workDirective;
+   56             hm7.b().e(this.b);
+   57             return;
+   58         }
+
+[gl3 initializes time flag 41-56]
+   41     public void a() {
+   42         super.a();
+   43         Bundle bundle = this.a;
+   44         this.i = (CategoryType) bundle.get("category_type");
+   45         this.o = bundle.getBoolean("key_is_lite", false);
+   46         boolean z = bundle.getBoolean("key_is_selector_tab_limited", false);
+   47         this.f = z;
+   48         if (z) {
+   49             this.r = bundle.getStringArrayList("key_selector_tab_list");
+   50             this.s = bundle.getStringArrayList("key_selector_mimetype_list");
+   51         }
+   52         this.q = bundle.getBoolean("view_more_documents", false);
+   53         this.p = bundle.getBoolean("is_time_image", false);
+   54         this.n = bundle.getInt("media_doc_type", 0);
+   55         this.t = bundle.getBoolean("is_filter_private_data", false);
+   56         f();
+
+[gl3 query and sorting 74-81]
+   74     public final Bundle b() {
+   75         ?? wv0Var;
+   76         ArrayList arrayList;
+   77         int size;
+   78         int i;
+   79         if (!this.f) {
+   80             return c(e(), d());
+   81         }
+
+[gl3 sort order 138-177]
+  138     public Bundle c(String str, String str2) {
+  139         Bundle bundle = new Bundle();
+  140         if (str != null) {
+  141             bundle.putString("android:query-arg-sql-selection", str);
+  142         }
+  143         if (str2 != null) {
+  144             bundle.putString("android:query-arg-sql-sort-order", str2);
+  145         }
+  146         String str3 = (String) dv7.C("android.content.ContentResolver", "QUERY_ARG_SQL_LIMIT");
+  147         if (TextUtils.isEmpty(str3)) {
+  148             bundle.putString("android:query-arg-sql-limit", this.e + " offset " + this.d);
+  149             return bundle;
+  150         }
+  151         bundle.putString(str3, this.e + " offset " + this.d);
+  152         return bundle;
+  153     }
+  154
+  155     public String d() {
+  156         int i;
+  157         int i2;
+  158         if (this.p || this.q) {
+  159             i = 4;
+  160             i2 = 1;
+  161         } else {
+  162             int iJ = zu1.j(this.i);
+  163             i2 = iJ / 10;
+  164             i = iJ % 10;
+  165         }
+  166         String str = "_display_name COLLATE NOCASE ";
+  167         if (i != 1) {
+  168             if (i == 3) {
+  169                 str = "mime_type COLLATE NOCASE ASC,_display_name COLLATE NOCASE ";
+  170             } else if (i == 4) {
+  171                 str = "date_modified";
+  172             } else if (i == 5) {
+  173                 str = VideoOrignalUtil.VideoStore.SIZE;
+  174             }
+  175         }
+  176         return str.concat(i2 == 0 ? " ASC" : " DESC");
+  177     }
+
+[jg0 executes query in batches 31-81]
+   31         Cursor cursorM;
+   32         List<Object> extraConditions = this.a.getExtraConditions();
+   33         if (!so0.e(extraConditions)) {
+   34             Object objC = so0.c(0, extraConditions);
+   35             if (objC instanceof gl3) {
+   36                 gl3 gl3Var = (gl3) objC;
+   37                 gl3Var.a();
+   38                 if (gl3Var.i == CategoryType.picture) {
+   39                     v53.a().f();
+   40                 }
+   41                 new ArrayList();
+   42                 int count = 0;
+   43                 int i = 0;
+   44                 int i2 = 0;
+   45                 while (count == i) {
+   46                     waitTaskIfNeed();
+   47                     try {
+   48                         CategoryType categoryType = gl3Var.i;
+   49                         cursorM = ap0.m(categoryType, gl3Var.b(), gl3Var.b);
+   50                         try {
+   51                             count = cursorM.getCount();
+   52                             o73.a("CategoryMediaWork", " categoryType: " + categoryType + " file count: " + count);
+   53                         } catch (Exception e) {
+   54                             e = e;
+   55                             o73.d("CategoryMediaWork", "queryMediaData exception :", e);
+   56                         }
+   57                     } catch (Exception e2) {
+   58                         e = e2;
+   59                         cursorM = null;
+   60                     }
+   61                     List listG = gl3Var.g(cursorM);
+   62                     int i3 = gl3Var.e;
+   63                     if (fo3.c().a && gl3Var.i == CategoryType.video && !so0.e(listG)) {
+   64                         HashMap mapB = jk3.a().b();
+   65                         if (so0.f(mapB)) {
+   66                             o73.a("CategoryMediaWork", "fitLivePhotoData  mediaExtra is empty");
+   67                         } else {
+   68                             ((ArrayList) listG).removeIf(new ig0(0, mapB));
+   69                         }
+   70                     }
+   71                     ff0 ff0Var = this.e;
+   72                     synchronized (ff0Var) {
+   73                         ff0Var.e.addAll(listG);
+   74                     }
+   75                     this.e.g.i = count != i3;
+   76                     im7.a(2, this.a);
+   77                     gl3Var.d += i3;
+   78                     gl3Var.e = 500;
+   79                     gl3Var.c = false;
+   80                     i2++;
+   81                     i = i3;
+
+[timeline updates UI from batches 300-344]
+  300         } else {
+  301             ArrayDeque arrayDeque = ff0.l(jm7Var.a).j;
+  302             y43Var = !arrayDeque.isEmpty() ? (y43) arrayDeque.remove() : new y43();
+  303         }
+  304         if (y43Var == null) {
+  305             o73.g("ImageTimeAxisFragmentViewHelper", "updateUISuccess lite queryResult is null");
+  306             return;
+  307         }
+  308         y43Var.a = this.o0;
+  309         boolean zE3 = e3();
+  310         ArrayList arrayList2 = this.l0;
+  311         if (zE3 && d3.i(Z2())) {
+  312             super.H6(y43Var.a, y43Var.b);
+  313             t6(y43Var.a, y43Var.b);
+  314             if (y43Var.i) {
+  315                 o73.a("BaseViewTabFragmentViewHelper", "finishLoadMore() called");
+  316                 this.K0 = false;
+  317                 if (this.J0 && (vSmartRefreshLayout = this.w0) != null) {
+  318                     vSmartRefreshLayout.p(0, false, false);
+  319                     this.w0.A(false);
+  320                 }
+  321             } else {
+  322                 b6();
+  323             }
+  324         } else if (((ImageTimeAxisPresenter) this.d).e == y43Var.c && (y43Var.i || !so0.e(y43Var.b))) {
+  325             if (y43Var.j) {
+  326                 this.Z1 = System.currentTimeMillis();
+  327                 n24.B(this.z + "-" + xn0.O, this.Z1 - this.Y1);
+  328                 super.H6(y43Var.a, y43Var.b);
+  329                 t6(y43Var.a, y43Var.b);
+  330                 if (!this.w2 && h3("ImageTimeAxisFragmentViewHelper")) {
+  331                     d55.a.e(new eu2(this, 0), "ImageTimeAxisFragmentViewHelper");
+  332                 }
+  333             } else {
+  334                 ArrayList arrayList3 = new ArrayList(arrayList2);
+  335                 d53.u(arrayList3, y43Var.b);
+  336                 super.H6(y43Var.a, arrayList3);
+  337                 t6(y43Var.a, arrayList3);
+  338             }
+  339         }
+  340         if (j2()) {
+  341             this.V1 = v6();
+  342             this.n0 = this.m0.size() != this.V1;
+  343             if (Q5() || this.s0) {
+  344                 n6();
+
+[Gallery regular URI collection selection 1310-1345]
+ 1310                     } else {
+ 1311                         z13 = zB3;
+ 1312                     }
+ 1313                 }
+ 1314                 bundle.putString(Constant.Http.CONTENT_TYPE, str);
+ 1315                 oVarQ = oVarJ.q();
+ 1316                 if (zB5) {
+ 1317                     bundle.putBoolean("BBKNotes", zB5);
+ 1318                     this.f17328g1 = "notes";
+ 1319                 } else if (zB) {
+ 1320                     bundle.putBoolean("from-mms", zB);
+ 1321                     this.f17328g1 = "messages";
+ 1322                 }
+ 1323                 if (i11 >= 0) {
+ 1324                     this.f17328g1 = str9;
+ 1325                     ((i2) getApplication()).g().g(new i());
+ 1326                 }
+ 1327             } else {
+ 1328                 new st.a("check-img", new m(uri)).c();
+ 1329                 String str10 = uri.getScheme() + "://" + uri.getAuthority() + uri.getPath();
+ 1330                 if (str10 != null && str10.startsWith("content://media/external/images/") && !V3(uri)) {
+ 1331                     Toast.makeText(this, R.string.no_such_item, 0).show();
+ 1332                     y3.b.i("Gallery", "startViewAction: file not found, finish");
+ 1333                     finish();
+ 1334                     return;
+ 1335                 }
+ 1336                 oVarQ = (str == null || !str.startsWith("video")) ? eVar.o(oVarJ, 1) : eVar.o(oVarJ, 2);
+ 1337                 if (ov.e1.b(intent, "from-puzzle-saved", false) || ov.e1.b(intent, "from-global-search", false)) {
+ 1338                     oVarQ = eVar.o(oVarJ, 3);
+ 1339                 }
+ 1340                 if (ov.e1.b(intent, "from-global-search", false)) {
+ 1341                     this.f17328g1 = "allsource";
+ 1342                     bundle.putIntegerArrayList("global-search-ocr-result-id", ov.e1.o(intent, "global-search-ocr-result-id"));
+ 1343                     bundle.putString("search_text", ov.e1.u(intent, "key-words"));
+ 1344                     bundle.putBoolean("from_search_activity", true);
+ 1345                 }
+
+[LocalAllAlbum Q3 filters in-place 402-447]
+  402     private void Q3() {
+  403         ArrayList arrayList = this.Q0;
+  404         if (arrayList == null || arrayList.isEmpty()) {
+  405             as.a.k("LocalAllAlbum", "handleRefreshThirdMediaIdList-- mThirdMediaIdList : " + this.Q0);
+  406             return;
+  407         }
+  408         synchronized (this) {
+  409             try {
+  410                 if (this.K0 == this.Q0.size()) {
+  411                     return;
+  412                 }
+  413                 this.f62265a = com.vivo.commonlibrary.media.o.g0();
+  414                 r2();
+  415                 as.a.f("LocalAllAlbum", "handleRefreshThirdMediaIdList--mCachedCount != mThirdMediaIdList.size()");
+  416                 ArrayList arrayList2 = new ArrayList();
+  417                 arrayList2.clear();
+  418                 ArrayList arrayList3 = new ArrayList();
+  419                 arrayList3.clear();
+  420                 Cursor cursorJ = null;
+  421                 try {
+  422                     String str = " _id IN " + this.Q0.toString().replace("[", Constants.HALF_ANGLE_LEFT).replace("]", Constants.HALF_ANGLE_RIGHT);
+  423                     cursorJ = this.P0 ? iu.b.j(ov.j.j().getContentResolver(), this.f110284w0, new String[]{this.f110285x0[0]}, str + " AND " + kv.b.d(), kv.b.c(null), null) : iu.b.j(ov.j.j().getContentResolver(), this.f110284w0, new String[]{this.f110285x0[0]}, str, null, null);
+  424                     if (cursorJ == null) {
+  425                         return;
+  426                     }
+  427                     while (cursorJ.moveToNext()) {
+  428                         arrayList2.add(Integer.valueOf(cursorJ.getInt(0)));
+  429                     }
+  430                     arrayList3.clear();
+  431                     synchronized (this) {
+  432                         for (int i11 = 0; i11 < this.Q0.size(); i11++) {
+  433                             try {
+  434                                 for (int i12 = 0; i12 < arrayList2.size(); i12++) {
+  435                                     if (((Integer) this.Q0.get(i11)).equals(arrayList2.get(i12))) {
+  436                                         arrayList3.add((Integer) this.Q0.get(i11));
+  437                                     }
+  438                                 }
+  439                             } catch (Throwable th2) {
+  440                                 throw th2;
+  441                             }
+  442                         }
+  443                         this.Q0.clear();
+  444                         this.Q0.addAll(arrayList3);
+  445                         this.K0 = this.Q0.size();
+  446                     }
+  447                     as.a.f("LocalAllAlbum", "-handleRefreshThirdMediaIdList -mThirdMediaIdList.size =" + this.Q0.size() + ";mediaListResult.size=" + arrayList3.size());
+
+[LocalSource URI patterns 336-347]
+  336         this.f101106b.a("/local/gallery/recycle/gid/video/*", 11001);
+  337         this.f101106b.a("/local/gallery/recycle/clean/image/*", 11009);
+  338         this.f101106b.a("/local/gallery/recycle/clean/video/*", com.vivo.aisdk.aigc.local.a.f56186e);
+  339         this.f101106b.a("/local/floor/creation", 11002);
+  340         this.f101106b.a("/local/floor/vivo/photography", 11003);
+  341         uriMatcher.addURI("media", "*/images/media/#", 4);
+  342         uriMatcher.addURI("media", "*/video/media/#", 5);
+  343         uriMatcher.addURI("media", "external/images/media", 2);
+  344         uriMatcher.addURI("media", "external/video/media", 3);
+  345         uriMatcher.addURI("media", "external/file", 7);
+  346         uriMatcher.addURI("media", "external/file", 8);
+  347         uriMatcher.addURI("media", "external.file", 9);
+
+[LocalSource item and parent mapping 375-424]
+  375     @Override // tx.c
+  376     public gu.o d(Uri uri, String str) {
+  377         try {
+  378             int iMatch = this.f101107c.match(uri);
+  379             if (iMatch == 2) {
+  380                 return j(uri, 1);
+  381             }
+  382             if (iMatch == 3) {
+  383                 return j(uri, 4);
+  384             }
+  385             if (iMatch == 4) {
+  386                 long id2 = ContentUris.parseId(uri);
+  387                 if (id2 >= 0) {
+  388                     return g.f101068b.g(id2);
+  389                 }
+  390                 return null;
+  391             }
+  392             if (iMatch == 5) {
+  393                 long id3 = ContentUris.parseId(uri);
+  394                 if (id3 >= 0) {
+  395                     return g.f101069c.g(id3);
+  396                 }
+  397                 return null;
+  398             }
+  399             if (iMatch == 7) {
+  400                 return j(uri, 0);
+  401             }
+  402             if (iMatch == 16) {
+  403                 return j(uri, 32);
+  404             }
+  405             if (iMatch != 20) {
+  406                 return null;
+  407             }
+  408             return j(uri, 128);
+  409         } catch (NumberFormatException e11) {
+  410             as.a.w("LocalSource", "uri: " + uri.toString(), e11);
+  411         }
+  412     }
+  413
+  414     @Override // tx.c
+  415     public gu.o e(gu.o oVar, int i11) {
+  416         com.vivo.commonlibrary.media.o oVarQ = GalleryDataInit.l().d().q(oVar);
+  417         if (!(oVarQ instanceof i)) {
+  418             return null;
+  419         }
+  420         String strValueOf = String.valueOf(((i) oVarQ).F());
+  421         if (i11 == 1) {
+  422             return gu.o.b("/local/image").h(strValueOf);
+  423         }
+  424         return i11 == 2 ? gu.o.b("/local/video").h(strValueOf) : gu.o.b("/local/all").h(strValueOf);
+
+[Local media F method 250-255]
+  250         this.f101083k0 = mediaExtraEntry.getRealPictureProcessLong();
+  251     }
+  252
+  253     public int F() {
+  254         return this.O;
+  255     }
+
+[PhotoDataAdapter constructor 2027-2052]
+ 2027     public x3(com.android.gallery3d.app.j jVar, com.android.gallery3d.ui.r rVar, ly.w wVar, gu.o oVar, int i11, int i12, boolean z11, boolean z12, ke.u uVar, r rVar2) {
+ 2028         int i13;
+ 2029         int i14;
+ 2030         this.M = 0;
+ 2031         this.O = false;
+ 2032         this.P = false;
+ 2033         this.M = 0;
+ 2034         this.f18644a = jVar.mActivity;
+ 2035         this.f18679z = uVar;
+ 2036         this.f18646b = jVar.mStateManager;
+ 2037         this.f18677x = (ly.w) com.vivo.base_lib.common.o.e(wVar);
+ 2038         this.f18676w = (com.android.gallery3d.ui.r) com.vivo.base_lib.common.o.e(rVar);
+ 2039         this.C = (gu.o) com.vivo.base_lib.common.o.e(oVar);
+ 2040         this.D = z11;
+ 2041         this.f18675v = this.f18644a.N1();
+ 2042         this.O = z12;
+ 2043         this.P = z12;
+ 2044         this.f18668o = i11;
+ 2045         this.f18669p = i12;
+ 2046         this.Y = rVar2;
+ 2047         J2();
+ 2048         as.a.f("PhotoDataAdapter", "PhotoDataAdapter  mActiveStart = " + this.f18662j + " mActiveEnd = " + this.f18664k + " mInitIndex = " + this.f18668o + " mInitSize = " + this.f18669p);
+ 2049         if (this.f18662j != 0 || this.f18664k != 0 || (i13 = this.f18668o) < 0 || (i14 = this.f18669p) <= 0) {
+ 2050             return;
+ 2051         }
+ 2052         H1(i13, i14);
+
+[PhotoDataAdapter reload count and clamp 1388-1455]
+ 1388                                 g(true);
+ 1389                                 if (x3.this.f18677x != null) {
+ 1390                                     long jC2 = x3.this.f18677x.C2();
+ 1391                                     if (zVar.f18786a != jC2 || jC2 == -1) {
+ 1392                                         zVar.f18786a = jC2;
+ 1393                                         zVar.f18787b = true;
+ 1394                                         zVar.f18794i = x3.this.f18677x.k1();
+ 1395                                         as.a.f("PhotoDataAdapter", "ReloadTask.run: info.size= " + zVar.f18794i + ", version= " + jC2 + ", info.version= " + zVar.f18786a + ", mDeleteList.size()= " + x3.this.f18649c0.size() + ",start=" + zVar.f18791f + ",end=" + zVar.f18792g);
+ 1396                                     }
+ 1397                                 }
+ 1398                                 if (zVar.f18787b && zVar.f18794i >= 0) {
+ 1399                                     if (x3.this.f18644a == null) {
+ 1400                                         return;
+ 1401                                     }
+ 1402                                     int i11 = zVar.f18794i;
+ 1403                                     if (i11 < 16) {
+ 1404                                         zVar.f18792g = i11;
+ 1405                                         zVar.f18791f = 0;
+ 1406                                     }
+ 1407                                     com.android.gallery3d.app.b bVar = x3.this.f18644a;
+ 1408                                     int i12 = zVar.f18791f;
+ 1409                                     zVar.f18795j = bVar.q2(i12, zVar.f18792g - i12);
+ 1410                                     x3.this.f18644a.h3(false);
+ 1411                                     if (zVar.f18795j == null && zVar.f18792g - zVar.f18791f > 0) {
+ 1412                                         ly.w wVar = x3.this.f18677x;
+ 1413                                         int i13 = zVar.f18791f;
+ 1414                                         zVar.f18795j = wVar.i1(i13, zVar.f18792g - i13);
+ 1415                                     }
+ 1416                                     if (x3.this.H != null) {
+ 1417                                         iD = c(zVar, x3.this.H);
+ 1418                                         x3.this.H = null;
+ 1419                                     } else {
+ 1420                                         iD = -1;
+ 1421                                     }
+ 1422                                     if (iD == -1) {
+ 1423                                         hy.n nVarB = b(zVar);
+ 1424                                         if (nVarB != null && nVarB.getPath() == zVar.f18788c) {
+ 1425                                             iD = zVar.f18789d;
+ 1426                                         } else if (x3.this.f18668o >= 0) {
+ 1427                                             iD = x3.this.f18668o;
+ 1428                                         } else {
+ 1429                                             iD = d(zVar);
+ 1430                                             if (iD == -10) {
+ 1431                                                 as.a.f("PhotoDataAdapter", "ReloadTask: data error reload");
+ 1432                                                 this.f18767b = true;
+ 1433                                             }
+ 1434                                         }
+ 1435                                     }
+ 1436                                     x3.this.f18668o = -1;
+ 1437                                     if (iD == -1) {
+ 1438                                         iD = zVar.f18789d;
+ 1439                                         int i14 = x3.this.G;
+ 1440                                         if (iD == 0) {
+ 1441                                             i14 = 0;
+ 1442                                         }
+ 1443                                         if (i14 == 1 && iD > 0) {
+ 1444                                             iD--;
+ 1445                                         }
+ 1446                                     }
+ 1447                                     int i15 = zVar.f18794i;
+ 1448                                     if (i15 > 0 && iD >= i15) {
+ 1449                                         iD = i15 - 1;
+ 1450                                     }
+ 1451                                     StringBuilder sb2 = new StringBuilder();
+ 1452                                     sb2.append("Reload: info.size=");
+ 1453                                     sb2.append(zVar.f18794i);
+ 1454                                     sb2.append(",  mSize=");
+ 1455                                     sb2.append(x3.this.B);
+
+[LocalAllAlbum set list 775-791]
+  775     public void S2(boolean z11, ArrayList arrayList, boolean z12) {
+  776         if (z12) {
+  777             synchronized (this) {
+  778                 if (arrayList == null) {
+  779                     try {
+  780                         arrayList = new ArrayList();
+  781                     } catch (Throwable th2) {
+  782                         throw th2;
+  783                     }
+  784                 }
+  785                 this.Q0 = arrayList;
+  786             }
+  787         }
+  788         this.O0 = z11;
+  789         as.a.k("LocalAllAlbum", "--setOpenFromFileManagerFlag--mThirdMediaIdList=" + this.Q0 + ";mFromFileManagerCatalog=" + this.O0);
+  790     }
+  791
+
+[LocalAllAlbum cached count 1011-1027]
+ 1011     @Override // ly.w
+ 1012     public int k1() {
+ 1013         if (!T3() && m0()) {
+ 1014             this.K0 = com.vivo.data_api.utils.c0.d().a(D0());
+ 1015             as.a.f("LocalAllAlbum", "count first loading mCachedCount = " + this.K0);
+ 1016             int i11 = this.K0;
+ 1017             if (i11 != -1) {
+ 1018                 this.K0 = -1;
+ 1019                 return i11;
+ 1020             }
+ 1021         }
+ 1022         as.a.f("LocalAllAlbum", "getMediaItemCount mCachedCount = " + this.K0 + " mCheckStatus = " + this.f110497o);
+ 1023         if (this.K0 == -1 || this.f110497o) {
+ 1024             Y3();
+ 1025         }
+ 1026         return this.K0;
+ 1027     }
+
+[LocalAllAlbum hint find 67-84]
+   67     private int J3(gu.o oVar, int i11) {
+   68         int size = this.Q0.size();
+   69         if (i11 >= size) {
+   70             i11 = size - 1;
+   71         }
+   72         if (i11 != 0) {
+   73             return i11;
+   74         }
+   75         int i12 = Integer.parseInt(oVar.u());
+   76         synchronized (this) {
+   77             for (int i13 = 0; i13 < this.Q0.size() && i12 != ((Integer) this.Q0.get(i13)).intValue(); i13++) {
+   78                 try {
+   79                     i11++;
+   80                 } catch (Throwable th2) {
+   81                     throw th2;
+   82                 }
+   83             }
+   84         }
+
+[Delete filter delegates count 242-245]
+  242     @Override // ly.w
+  243     public int k1() {
+  244         return this.f110359w0.k1() - this.f110361y0.size();
+  245     }
