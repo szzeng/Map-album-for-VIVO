@@ -1,11 +1,12 @@
 package io.github.szzeng.mapalbum;
 
-/** Avoid native viewer failures for very large media groups. */
+/** Keep grouped browsing in the app unless explicitly testing the vivo queue. */
 final class GalleryViewerPolicy {
     private static final int LARGE_MEDIA_COUNT=50_000;
     private GalleryViewerPolicy(){}
 
-    static boolean useInternalViewer(int mediaMode,int count){
-        return count>=LARGE_MEDIA_COUNT;
+    static boolean useInternalViewer(int count, boolean nativeQueueExperiment){
+        if (nativeQueueExperiment) return count >= LARGE_MEDIA_COUNT;
+        return count > 1;
     }
 }

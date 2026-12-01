@@ -1035,7 +1035,7 @@ public class MainActivity extends Activity {
     private void openPhoto(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail){
         long selection=++nativeThumbnailSelection;
         if(!validSelection(selected,position,item,selection))return;
-        if(GalleryViewerPolicy.useInternalViewer(mediaMode,selected.size())){
+        if(GalleryViewerPolicy.useInternalViewer(selected.size(),BuildConfig.NATIVE_QUEUE_EXPERIMENT)){
             openPreview(selected,position);
             return;
         }
