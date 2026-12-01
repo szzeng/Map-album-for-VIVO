@@ -161,20 +161,20 @@ final class PhotoGalleryView extends LinearLayout {
         sort.setText(order+"  ⇅");
         sortTarget.setContentDescription("照片排序，当前"+order+"，点击切换");
         adapter.setPhotos(photos);
-        queueReadyAt = photos == null ? -1 : SystemClock.elapsedRealtime();
+        if (BuildConfig.DEBUG) queueReadyAt = photos == null ? -1 : SystemClock.elapsedRealtime();
     }
 
     void noteViewportPublished() {
         diagnosticViewportReady = SystemClock.elapsedRealtime();
     }
 
-    long queueAgeMillis(long now) {
+    private long queueAgeMillis(long now) {
         return queueReadyAt < 0 ? -1 : now - queueReadyAt;
     }
 
     void showLoading(int totalPhotos){
         adapter.setPhotos(null);
-        queueReadyAt = -1;
+        if (BuildConfig.DEBUG) queueReadyAt = -1;
         total.setText(number.format(totalPhotos)+" 项媒体");
         sortTarget.setVisibility(View.INVISIBLE);
     }

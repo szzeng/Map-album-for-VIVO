@@ -1062,18 +1062,6 @@ public class MainActivity extends Activity {
     }
     private void openSelectedMedia(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail,int orientation,long selection){
         if(!validSelection(selected,position,item,selection))return;
-        if (panel != null) {
-            long age = panel.queueAgeMillis(SystemClock.elapsedRealtime());
-            long delay = GalleryViewerPolicy.nativeOpenDelayMillis(age);
-            if (delay > 0) {
-                handler.postDelayed(() -> launchSelectedMedia(selected, position, item, thumbnail, orientation, selection), delay);
-                return;
-            }
-        }
-        launchSelectedMedia(selected, position, item, thumbnail, orientation, selection);
-    }
-    private void launchSelectedMedia(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail,int orientation,long selection){
-        if(!validSelection(selected,position,item,selection))return;
         pendingPhotoReturn=snapshotGallery();
         if(openNativeGallery(selected.size(),position,selected::mediaKeyAt,thumbnail,orientation,item.uri))return;
         if(validSelection(selected,position,item,selection))openPreview(selected,position);
