@@ -38,6 +38,7 @@ final class VivoNativeGalleryLauncher {
             byte[] thumbnail=encodeThumbnail(thumbnailBitmap,orientation);
             if(thumbnail!=null)intent.putExtra("thumbnail_data",thumbnail);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if(BuildConfig.DEBUG && BuildConfig.EMPTY_QUEUE_RESET && EmptyQueueResetExperiment.launch(activity,intent,count,index))return true;
             if(BuildConfig.DEBUG)NativeQueueDiagnostics.captureIntent(activity,intent,count,index);
             activity.startActivity(intent);
             return true;

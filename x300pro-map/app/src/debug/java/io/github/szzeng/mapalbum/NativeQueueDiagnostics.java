@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 /** Opt-in by installation of the isolated experiment package. No media data is read. */
 final class NativeQueueDiagnostics {
     private static final ExecutorService WORKER=Executors.newSingleThreadExecutor();
-    private static boolean enabled(){return "io.github.szzeng.mapalbum.experiment".equals(BuildConfig.APPLICATION_ID);}
+    private static boolean enabled(){return "io.github.szzeng.mapalbum.experiment".equals(BuildConfig.APPLICATION_ID)||BuildConfig.EMPTY_QUEUE_RESET;}
     static void captureClick(Context context, GalleryPhotoList list, int index, Uri bound, Uri thumbnail,
                              long elapsed, long viewportAge, long queueAge) {
         if(!enabled()||list==null)return;

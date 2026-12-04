@@ -9,6 +9,7 @@ if (signingFile.exists()) signingFile.withInputStream { signingProperties.load(i
 def arm64DebugOnly = providers.gradleProperty('mapAlbumArm64Only').map { it.toBoolean() }.getOrElse(false)
 def sideBySideDebug = providers.gradleProperty('mapAlbumSideBySideDebug').map { it.toBoolean() }.getOrElse(false)
 def nativeQueueExperiment = providers.gradleProperty('mapAlbumNativeQueueExperiment').map { it.toBoolean() }.getOrElse(false)
+def emptyQueueReset = providers.gradleProperty('mapAlbumEmptyQueueReset').map { it.toBoolean() }.getOrElse(false)
 def allDevicesTest = providers.gradleProperty('mapAlbumAllDevicesTest').map { it.toBoolean() }.getOrElse(false)
 def buildDate = java.time.LocalDate.now(java.time.ZoneId.of('Asia/Shanghai')).toString()
 android {
@@ -22,6 +23,7 @@ android {
         versionName '0.4.4'
         buildConfigField 'boolean', 'ALL_DEVICES_TEST', allDevicesTest.toString()
         buildConfigField 'String', 'BUILD_DATE', '"' + buildDate + '"'
+        buildConfigField 'boolean', 'EMPTY_QUEUE_RESET', 'false'
     }
     buildFeatures { buildConfig true }
     signingConfigs {
@@ -38,7 +40,12 @@ android {
         debug {
             buildConfigField 'boolean', 'PERSONAL_DEVICE_RELEASE', 'false'
             if (arm64DebugOnly) ndk.abiFilters 'arm64-v8a'
-            if (nativeQueueExperiment) {
+            if (emptyQueueReset) {
+                applicationIdSuffix '.emptyreset'
+                versionNameSuffix '-empty-queue-test'
+                manifestPlaceholders.mapAlbumLabel = '图迹空队列测试'
+                buildConfigField 'boolean', 'EMPTY_QUEUE_RESET', 'true'
+            } else if (nativeQueueExperiment) {
                 applicationIdSuffix '.experiment'
                 versionNameSuffix '-native-diagnostics'
                 manifestPlaceholders.mapAlbumLabel = '图迹原生浏览测试'
