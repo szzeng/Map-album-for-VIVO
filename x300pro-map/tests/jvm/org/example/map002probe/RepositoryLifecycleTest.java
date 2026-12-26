@@ -7,7 +7,7 @@ public final class RepositoryLifecycleTest {
   volatile long[] ids={1,2}; volatile int reads; volatile boolean denied,hold,wrongMetadata,holdVerification,missingMetadata,holdMetadata; volatile CountDownLatch verificationEntered=new CountDownLatch(1), verificationRelease=new CountDownLatch(1); final CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
   final CountDownLatch metadataEntered=new CountDownLatch(1),metadataRelease=new CountDownLatch(1);
   boolean fixtureEnabled(){return true;} public int batchPauseMillis(){return 0;}
-  public long[] visibleIds(int n,CancellationSignal c){if(denied)throw new SecurityException();return ids.clone();}
+  public long[] visibleIds(int n,CancellationSignal c){if(holdVerification){verificationEntered.countDown();try{verificationRelease.await(4,TimeUnit.SECONDS);}catch(InterruptedException e){throw new RuntimeException(e);}}c.throwIfCanceled();if(denied)throw new SecurityException();return ids.clone();}
   public void appendBatch(long[] x,int from,int to,PrimitiveLocationSet out,CancellationSignal c){reads++;entered.countDown();if(hold)try{release.await(4,TimeUnit.SECONDS);}catch(InterruptedException e){throw new RuntimeException(e);}for(int i=from;i<to;i++){c.throwIfCanceled();out.add(x[i],23,113);}}
   public boolean scopeUnchanged(long[] x,CancellationSignal c){if(holdVerification){verificationEntered.countDown();try{verificationRelease.await(4,TimeUnit.SECONDS);}catch(InterruptedException e){throw new RuntimeException(e);}}c.throwIfCanceled();if(denied)throw new SecurityException();return java.util.Arrays.equals(x,ids);}
   public MediaStoreLookup.Metadata metadata(long id,CancellationSignal c){
@@ -29,10 +29,11 @@ public final class RepositoryLifecycleTest {
   r.suspend();check(r.scopeToken()==-1);CountDownLatch resumed=new CountDownLatch(1);r.resumeChecked(v->resumed.countDown());check(resumed.await(4,TimeUnit.SECONDS));waitState(r,MapDataRepository.State.READY);check(backend.reads==1&&r.scopeToken()==originalScope);
   r.suspend();backend.holdVerification=true;CountDownLatch stale=new CountDownLatch(1);r.resumeChecked(v->stale.countDown());check(backend.verificationEntered.await(4,TimeUnit.SECONDS));r.suspend();backend.holdVerification=false;CountDownLatch again=new CountDownLatch(1);r.resumeChecked(v->again.countDown());backend.verificationRelease.countDown();check(again.await(4,TimeUnit.SECONDS));check(stale.getCount()==1&&backend.reads==1&&r.scopeToken()==originalScope);
   for(int i=0;i<3;i++){r.suspend();CountDownLatch cycle=new CountDownLatch(1);r.resumeChecked(v->cycle.countDown());check(cycle.await(4,TimeUnit.SECONDS));check(r.scopeToken()==originalScope&&backend.reads==1);}
-  r.suspend();backend.ids=new long[]{1};CountDownLatch changed=new CountDownLatch(1);r.resumeChecked(v->changed.countDown());check(changed.await(4,TimeUnit.SECONDS));waitState(r,MapDataRepository.State.READY);check(backend.reads==2&&r.visibleCount()==1&&r.scopeToken()!=originalScope);
+  r.suspend();backend.ids=new long[]{1,2,3};CountDownLatch added=new CountDownLatch(1);r.resumeChecked(v->added.countDown());check(added.await(4,TimeUnit.SECONDS));waitState(r,MapDataRepository.State.READY);check(backend.reads==1&&r.visibleCount()==2&&r.scopeToken()==originalScope);
+  r.suspend();backend.ids=new long[]{1};CountDownLatch changed=new CountDownLatch(1);r.resumeChecked(v->changed.countDown());check(changed.await(4,TimeUnit.SECONDS));waitState(r,MapDataRepository.State.SCOPE_CHANGED);check(r.scopeToken()<0);r.stopAndClear();r.resumeChecked(v->{});waitState(r,MapDataRepository.State.READY);check(backend.reads==2&&r.visibleCount()==1&&r.scopeToken()!=originalScope);
   long changedScope=r.scopeToken();
   r.suspend();backend.ids=new long[]{2};CountDownLatch preview=new CountDownLatch(1);final boolean[] accepted={true};r.verifyExistingScope(changedScope,v->{accepted[0]=v;preview.countDown();});check(preview.await(4,TimeUnit.SECONDS));check(!accepted[0]&&r.state()==MapDataRepository.State.SCOPE_CHANGED);r.close();
-  Backend revoke=new Backend();MapDataRepository revoked=MapDataRepository.forSyntheticFixture(revoke);revoked.foreground();waitState(revoked,MapDataRepository.State.READY);revoked.suspend();revoke.denied=true;CountDownLatch revokedCheck=new CountDownLatch(1);revoked.resumeChecked(v->revokedCheck.countDown());check(revokedCheck.await(4,TimeUnit.SECONDS));waitState(revoked,MapDataRepository.State.ACCESS_DENIED);check(revoked.scopeToken()<0);revoked.close();
+  Backend revoke=new Backend();MapDataRepository revoked=MapDataRepository.forSyntheticFixture(revoke);revoked.foreground();waitState(revoked,MapDataRepository.State.READY);revoked.suspend();revoke.denied=true;CountDownLatch revokedCheck=new CountDownLatch(1);revoked.resumeChecked(v->revokedCheck.countDown());check(revokedCheck.await(4,TimeUnit.SECONDS));waitState(revoked,MapDataRepository.State.SCOPE_CHANGED);check(revoked.scopeToken()<0);revoked.close();
   android.content.Context release=new android.content.Context();MapDataRepository blocked=MapDataRepository.forConfirmedExperiment(release,true);blocked.resumeChecked(v->{});check(blocked.state()==MapDataRepository.State.IDENTITY_UNVERIFIED);blocked.close();
   android.content.Context debug=new android.content.Context(){@Override public android.content.pm.ApplicationInfo getApplicationInfo(){android.content.pm.ApplicationInfo info=new android.content.pm.ApplicationInfo();info.flags=android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE;return info;}};
   check(MapDataRepository.isSupportedDevice(debug));
@@ -45,10 +46,12 @@ public final class RepositoryLifecycleTest {
   MapDataRepository personalUnconfirmed=MapDataRepository.forConfirmedPersonalRelease(release,false);personalUnconfirmed.resumeChecked(v->{});check(personalUnconfirmed.state()==MapDataRepository.State.IDENTITY_UNVERIFIED);personalUnconfirmed.close();
   check(MapDataRepository.isSupportedPersonalRelease(release));android.os.Build.MANUFACTURER="other";check(!MapDataRepository.isSupportedPersonalRelease(release));MapDataRepository personalWrong=MapDataRepository.forConfirmedPersonalRelease(release,true);personalWrong.resumeChecked(v->{});check(personalWrong.state()==MapDataRepository.State.IDENTITY_UNVERIFIED);personalWrong.close();io.github.szzeng.mapalbum.BuildConfig.ALL_DEVICES_TEST=true;check(MapDataRepository.isSupportedDevice(debug));check(MapDataRepository.isSupportedPersonalRelease(release));io.github.szzeng.mapalbum.BuildConfig.ALL_DEVICES_TEST=false;android.os.Build.MANUFACTURER="vivo";
   io.github.szzeng.mapalbum.BuildConfig.PERSONAL_DEVICE_RELEASE=false;MapDataRepository personalFlagOff=MapDataRepository.forConfirmedPersonalRelease(release,true);personalFlagOff.resumeChecked(v->{});check(personalFlagOff.state()==MapDataRepository.State.IDENTITY_UNVERIFIED);personalFlagOff.close();check(MapDataRepository.isSupportedDevice(debug));
-  Backend large=new Backend();large.ids=new long[100001];MapDataRepository limit=MapDataRepository.forSyntheticFixture(large);limit.foreground();waitState(limit,MapDataRepository.State.CAPACITY_EXCEEDED);check(large.reads==0);limit.close();
+  Backend large=new Backend();large.ids=new long[100001];for(int i=0;i<large.ids.length;i++)large.ids[i]=i;MapDataRepository limit=MapDataRepository.forSyntheticFixture(large);limit.foreground();waitState(limit,MapDataRepository.State.READY);check(limit.validCount()==100001);limit.close();
   Backend deny=new Backend();deny.denied=true;MapDataRepository denied=MapDataRepository.forSyntheticFixture(deny);denied.foreground();waitState(denied,MapDataRepository.State.ACCESS_DENIED);check(deny.reads==0);denied.close();
   Backend incompatible=new Backend(){@Override public void appendBatch(long[] x,int from,int to,PrimitiveLocationSet out,CancellationSignal c){throw new PrimaryPhotoSource.ProviderException(new SecurityException("private /storage/photo.jpg"));}};MapDataRepository failedProvider=MapDataRepository.forSyntheticFixture(incompatible);failedProvider.foreground();waitState(failedProvider,MapDataRepository.State.PROVIDER_INCOMPATIBLE);check(failedProvider.scopeToken()<0);String detail=failedProvider.providerFailureDetails();check(detail.contains("SecurityException")&&detail.contains("访问被拒绝")&&!detail.contains("photo.jpg"));failedProvider.stopAndClear();check(failedProvider.providerFailureDetails()==null);failedProvider.close();
-  Backend race=new Backend();race.hold=true;MapDataRepository changedDuringLoad=MapDataRepository.forSyntheticFixture(race);changedDuringLoad.foreground();check(race.entered.await(4,TimeUnit.SECONDS));race.ids=new long[]{1};race.release.countDown();waitState(changedDuringLoad,MapDataRepository.State.SCOPE_CHANGED);check(changedDuringLoad.validCount()==0);changedDuringLoad.close();
+  Backend race=new Backend();race.hold=true;MapDataRepository changedDuringLoad=MapDataRepository.forSyntheticFixture(race);changedDuringLoad.foreground();check(race.entered.await(4,TimeUnit.SECONDS));race.ids=new long[]{1};race.release.countDown();waitState(changedDuringLoad,MapDataRepository.State.READY);check(changedDuringLoad.validCount()==1);changedDuringLoad.close();
+  Backend changedMetadata=new Backend(){@Override public void appendBatch(long[] x,int from,int to,PrimitiveLocationSet out,CancellationSignal c){throw new MapDataRepository.MediaScopeChangedException("测试范围变化");}};MapDataRepository changedDuringSync=MapDataRepository.forSyntheticFixture(changedMetadata);changedDuringSync.foreground();waitState(changedDuringSync,MapDataRepository.State.SCOPE_CHANGED);check(changedDuringSync.scopeToken()<0);long changedDeadline=System.currentTimeMillis()+1000;while(changedDuringSync.indexing()&&System.currentTimeMillis()<changedDeadline)Thread.sleep(5);check(!changedDuringSync.indexing()&&changedDuringSync.indexFailureDetails().contains("测试范围变化"));changedDuringSync.close();
+  Backend flaky=new Backend(){int attempts;@Override public long[] visibleIds(int n,CancellationSignal c){if(attempts++<2)throw new IllegalStateException("transient");return super.visibleIds(n,c);}};MapDataRepository recovered=MapDataRepository.forSyntheticFixture(flaky);recovered.foreground();waitState(recovered,MapDataRepository.State.READY);check(recovered.validCount()==2);recovered.close();
   Backend mismatch=new Backend();mismatch.wrongMetadata=true;MapDataRepository badMetadata=MapDataRepository.forSyntheticFixture(mismatch);badMetadata.foreground();waitState(badMetadata,MapDataRepository.State.READY);CountDownLatch invalidBatch=new CountDownLatch(1);badMetadata.query(22,24,112,114,w->{check(badMetadata.metadataBatchNow(new long[]{1,2})==null);invalidBatch.countDown();});check(invalidBatch.await(4,TimeUnit.SECONDS));check(badMetadata.state()==MapDataRepository.State.FAILED);badMetadata.close();
   checkSelectionCancellationAndRecovery();
   checkTimelineCancellationAndOrdering();
@@ -58,6 +61,11 @@ public final class RepositoryLifecycleTest {
   checkSinglePreviewScope();
   int[] across=ViewportFilter.queryIndexes(new double[]{0,0,0},new double[]{179.5,-179.5,0},3,-1,1,179,-179,new CancellationSignal());
   check(java.util.Arrays.equals(across,new int[]{0,1}));
+  PrimitiveLocationSet cachedPoints=new PrimitiveLocationSet(3);cachedPoints.add(1,10,10);cachedPoints.add(2,20,20);cachedPoints.add(3,30,30);cachedPoints.seal();
+  PrimitiveLocationSet processedPoints=new PrimitiveLocationSet(3);processedPoints.add(1,11,11);
+  PrimitiveLocationSet merged=PrimitiveLocationSet.mergedSnapshot(processedPoints,cachedPoints,3);
+  check(merged.size()==2&&merged.idAt(0)==1&&merged.latitudeAt(0)==11&&merged.idAt(1)==3);
+  merged.close();processedPoints.close();cachedPoints.close();
   System.out.println("RepositoryLifecycleTest: passed");
  }
  private static void checkVideoFailureIsolation(){
@@ -104,7 +112,7 @@ public final class RepositoryLifecycleTest {
    check(timeline.await(4,TimeUnit.SECONDS));
    repository.suspend();source.ids=new long[]{photo};CountDownLatch resumed=new CountDownLatch(1);
    repository.resumeChecked(state->resumed.countDown());check(resumed.await(4,TimeUnit.SECONDS));
-   waitState(repository,MapDataRepository.State.READY);check(repository.scopeToken()!=scope&&repository.visibleCount()==1);
+   waitState(repository,MapDataRepository.State.SCOPE_CHANGED);check(repository.scopeToken()<0);
   }
  }
  private static void checkSinglePreviewScope()throws Exception {
@@ -138,7 +146,7 @@ public final class RepositoryLifecycleTest {
    repository.verifyPreviewPhoto(scope,3,item->check(item==null));
    check(itemChecks.get()==1&&repository.scopeToken()==-1);
 
-   repository.resumeChecked(v->{});
+   repository.stopAndClear();repository.resumeChecked(v->{});
    long deadline=System.currentTimeMillis()+4000;
    while(repository.scopeToken()==scope||repository.scopeToken()<0){
     check(System.currentTimeMillis()<deadline);
@@ -237,7 +245,7 @@ public final class RepositoryLifecycleTest {
    check(repository.state()==MapDataRepository.State.SCOPE_CHANGED&&repository.scopeToken()<0);
    source.missingMetadata=false;
    source.ids=new long[]{1};
-   repository.resumeChecked(v->{});
+   repository.stopAndClear();repository.resumeChecked(v->{});
    waitState(repository,MapDataRepository.State.READY);
    check(repository.scopeToken()!=scope&&repository.visibleCount()==1);
   }

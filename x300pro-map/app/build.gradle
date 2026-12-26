@@ -19,8 +19,8 @@ android {
         applicationId 'io.github.szzeng.mapalbum'
         minSdk 29
         targetSdk 34
-        versionCode 9
-        versionName '0.4.4'
+        versionCode 15
+        versionName '0.4.10'
         buildConfigField 'boolean', 'ALL_DEVICES_TEST', allDevicesTest.toString()
         buildConfigField 'String', 'BUILD_DATE', '"' + buildDate + '"'
         buildConfigField 'boolean', 'EMPTY_QUEUE_RESET', 'false'
@@ -71,6 +71,9 @@ android {
     packagingOptions { jniLibs { keepDebugSymbols += '**/liblocSDK8b.so' } }
 }
 dependencies {
+    implementation 'androidx.exifinterface:exifinterface:1.4.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.13'
     implementation 'com.baidu.lbsyun:BaiduMapSDK_Map:9.0.0'
     implementation 'com.baidu.lbsyun:BaiduMapSDK_Search:9.0.0'
     implementation 'com.baidu.lbsyun:BaiduMapSDK_Util:9.0.0'

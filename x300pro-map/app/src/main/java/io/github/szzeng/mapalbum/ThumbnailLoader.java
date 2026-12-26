@@ -45,21 +45,25 @@ final class ThumbnailLoader implements AutoCloseable {
     synchronized Bitmap cachedThumbnail(Uri uri,long version,int size){
         return closed||uri==null?null:cache.get(uri.toString()+"|"+version+"|"+size+"|thumbnail");
     }
-    boolean tryReadOrientation(Uri uri,OrientationCallback callback){
-        try{
-            workers.execute(()->{
+    Request tryReadOrientation(Uri uri,OrientationCallback callback){
+        CancellationSignal signal=new CancellationSignal();
+        AtomicBoolean canceled=new AtomicBoolean();
+        Runnable task=()->{
                 Integer result=null;
-                try(android.database.Cursor cursor=resolver.query(uri,new String[]{android.provider.MediaStore.Images.ImageColumns.ORIENTATION},null,null,null)){
+                try(android.database.Cursor cursor=resolver.query(uri,new String[]{android.provider.MediaStore.Images.ImageColumns.ORIENTATION},null,null,null,signal)){
                     if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0)){
                         int value=cursor.getInt(0);
                         if(value==0||value==90||value==180||value==270)result=value;
                     }
                 }catch(RuntimeException ignored){}
                 final Integer ready=result;
-                main.post(()->callback.complete(ready));
-            });
-            return true;
-        }catch(RejectedExecutionException ignored){return false;}
+                main.post(()->{if(!canceled.get())callback.complete(ready);});
+            };
+        synchronized(this){
+            if(closed)return null;
+            try{workers.execute(task);}catch(RejectedExecutionException ignored){return null;}
+        }
+        return ()->{canceled.set(true);if(!workers.remove(task))signal.cancel();};
     }
     void load(Uri uri,long version,int size,Callback callback){
         if(enqueue(uri,version,size,false,callback)==null)main.post(()->callback.complete(null));

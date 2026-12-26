@@ -5,7 +5,7 @@ import java.util.Arrays;
 
 /** Process-local primitive storage; authorization and identity are enforced by its owner. */
 final class PrimitiveLocationSet {
-    static final int MAX_POINTS=100000;
+    static final int MAX_POINTS=Integer.MAX_VALUE-8;
     private long[] ids,versions;
     private double[] lat,lon;
     private int size;
@@ -26,6 +26,31 @@ final class PrimitiveLocationSet {
         ids[size]=id;lat[size]=latitude;lon[size]=longitude;versions[size]=version;size++;
     }
     void seal(){if(closed)throw new IllegalStateException("closed");sealed=true;}
+    /** Replace the processed prefix while retaining verified cached points after it. */
+    static PrimitiveLocationSet mergedSnapshot(PrimitiveLocationSet processed,PrimitiveLocationSet cached,long nextId) {
+        if(processed==null||processed.closed||processed.sealed)throw new IllegalStateException("invalid source");
+        int suffix=0,cachedSize=0;
+        if(cached!=null) {
+            if(cached.closed||!cached.sealed)throw new IllegalStateException("invalid cache");
+            cachedSize=cached.size;
+            int at=Arrays.binarySearch(cached.ids,0,cachedSize,nextId);
+            suffix=at>=0?at:-at-1;
+        }
+        int size=processed.size+cachedSize-suffix;
+        PrimitiveLocationSet result=new PrimitiveLocationSet(size);
+        System.arraycopy(processed.ids,0,result.ids,0,processed.size);
+        System.arraycopy(processed.versions,0,result.versions,0,processed.size);
+        System.arraycopy(processed.lat,0,result.lat,0,processed.size);
+        System.arraycopy(processed.lon,0,result.lon,0,processed.size);
+        if(cached!=null) {
+            int n=cachedSize-suffix;
+            System.arraycopy(cached.ids,suffix,result.ids,processed.size,n);
+            System.arraycopy(cached.versions,suffix,result.versions,processed.size,n);
+            System.arraycopy(cached.lat,suffix,result.lat,processed.size,n);
+            System.arraycopy(cached.lon,suffix,result.lon,processed.size,n);
+        }
+        result.size=size;result.seal();return result;
+    }
     int size(){return closed?0:size;}
     private void checkIndex(int index){if(closed||!sealed||index<0||index>=size)throw new IllegalStateException("unavailable");}
     long idAt(int index){checkIndex(index);return ids[index];}

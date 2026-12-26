@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private MapView view; private BaiduMap map; private FrameLayout root;
     private PhotoGalleryView panel;
     private PlaceSearch placeSearch; private Marker searchMarker; private BitmapDescriptor searchDescriptor; private Bitmap searchBitmap;
-    private TextView count,networkStatus,mapTypeLabel; private LinearLayout mapTypeButton; private ImageView fit;
+    private TextView count,networkStatus,mapTypeLabel,indexStatus; private LinearLayout mapTypeButton; private ImageView fit;
     private int mapType=BaiduMap.MAP_TYPE_NORMAL;
     private ThumbnailLoader thumbnails;
     private final ThreadPoolExecutor clusterWorker=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,
@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     private final Map<ClusterKey,MarkerResource> markers=new HashMap<>();
     private final Map<Long,MarkerResource> markerClicks=new HashMap<>();
     private long nextMarkerId, photoSelection, nativeThumbnailSelection;
+    private final GalleryReadGate galleryReadGate=new GalleryReadGate();
+    private ThumbnailLoader.Request selectedMediaRequest;
     private boolean groupMode, oldestFirst, rebuiltAfterMediaChange, openingCluster;
     private boolean galleryBars;
     private int mapBarFlags,mapStatusColor,mapNavigationColor;
@@ -60,6 +62,8 @@ public class MainActivity extends Activity {
     private LocationClient locationClient; private BDAbstractLocationListener locationListener;
     private static MapStatus transientMapStatus;
     private static MapDataRepository experiment;
+    private static Boolean repositoryMediaLocationPermission;
+    private boolean locationPermissionPrompted;
     private static int repositoryMediaMode=-1;
     private int mediaMode=1, pendingMediaMode=0;
     private boolean initialMediaChoice;
@@ -82,6 +86,9 @@ public class MainActivity extends Activity {
     }
     private boolean active, mapResumed, viewportDirty=true, launchingNativeViewer;
     private long displayedScope=-1;
+    private long displayedRevision=-1;
+    private boolean indexWasRunning;
+    private final Runnable hideIndexComplete=()->{if(indexStatus!=null && (experiment==null||!experiment.indexing()))indexStatus.setVisibility(View.GONE);};
     private TextView scopeCover;
     private final Runnable showScopeMessage=()->{
         if(active&&scopeCover!=null)scopeCover.setText("正在检查照片授权");
@@ -90,6 +97,16 @@ public class MainActivity extends Activity {
     private int projectionRetries;
     private Runnable projectionTask;
     private final Runnable checkLoad=this::checkRepository;
+    private boolean mediaVolumeReceiverRegistered;
+    private final android.content.BroadcastReceiver mediaVolumeReceiver=new android.content.BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            if(isInitialStickyBroadcast()||!active||experiment==null)return;
+            if(displayedScope>=0)showScopeCover();
+            experiment.stopAndClear();clearData();
+            hideScopeCover();
+            showGalleryStatus("存储设备已变化 · 重启图迹后更新",null);
+        }
+    };
     private String scopeLabel="未授权";
     private String viewportPhase="尚未筛选";
     private String viewportTimings="尚无刷新耗时";
@@ -233,7 +250,7 @@ public class MainActivity extends Activity {
         if(!initialMediaChoice&&mediaMode!=0&&!hasVideoAccess()){mediaMode=0;getPreferences(MODE_PRIVATE).edit().putInt("media_mode",0).apply();}
         updateMediaFilter();
         if(experiment==null && getPreferences(MODE_PRIVATE).getBoolean(confirmationKey(),false) && supportedGallery()){experiment=createGallery();experiment.setMediaMode(mediaMode);repositoryMediaMode=mediaMode;}
-        else if(experiment!=null&&repositoryMediaMode!=mediaMode){experiment.stopAndClear();experiment.setMediaMode(mediaMode);repositoryMediaMode=mediaMode;}
+        else if(experiment!=null&&repositoryMediaMode!=mediaMode){experiment.setMediaMode(mediaMode);repositoryMediaMode=mediaMode;}
         if(saved!=null)oldestFirst=saved.getBoolean("oldestFirst");
         if(active)resumeExperiment();
         schedule();
@@ -254,20 +271,24 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams statusParams=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);
         statusParams.setMarginStart(dp(16));statusParams.setMarginEnd(dp(76));statusParams.topMargin=dp(72);
         root.addView(count,statusParams);
+        indexStatus=label("",12,ACCENT);indexStatus.setPadding(dp(12),dp(8),dp(12),dp(8));indexStatus.setBackground(shape(FLOATING,14));
+        indexStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);indexStatus.setVisibility(View.GONE);
+        FrameLayout.LayoutParams indexParams=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);
+        indexParams.setMargins(dp(16),dp(124),dp(16),0);root.addView(indexStatus,indexParams);
         mediaFilter=label("",13,ACCENT);mediaFilter.setGravity(Gravity.CENTER);mediaFilter.setPadding(dp(12),0,dp(12),0);mediaFilter.setBackground(floatingBackground(16));mediaFilter.setElevation(dp(3));
         FrameLayout.LayoutParams filterParams=new FrameLayout.LayoutParams(-2,dp(40),Gravity.TOP|Gravity.RIGHT);filterParams.setMargins(0,dp(72),dp(16),0);root.addView(mediaFilter,filterParams);updateMediaFilter();mediaFilter.setOnClickListener(v->chooseMediaMode());
         showInitialGalleryStatus();
         TextView menu=label("•••",18,MENU_ICON);menu.setGravity(Gravity.CENTER);menu.setContentDescription("更多菜单");menu.setBackground(floatingBackground(24));menu.setElevation(dp(3));menu.setOnClickListener(v->showMenu(menu));
         FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.RIGHT);bp.setMargins(0,dp(12),dp(16),0);root.addView(menu,bp);
         networkStatus=label("网络不可用，地图可能无法加载",12,SECONDARY);networkStatus.setPadding(dp(12),0,dp(12),0);networkStatus.setBackground(shape(FLOATING,12));
-        FrameLayout.LayoutParams np=new FrameLayout.LayoutParams(-2,dp(36),Gravity.TOP|Gravity.LEFT);np.setMargins(dp(16),dp(130),0,0);root.addView(networkStatus,np);updateNetworkStatus();
+        FrameLayout.LayoutParams np=new FrameLayout.LayoutParams(-2,dp(36),Gravity.TOP|Gravity.LEFT);np.setMargins(dp(16),dp(170),0,0);root.addView(networkStatus,np);updateNetworkStatus();
         fit=new ImageView(this);fit.setImageDrawable(new FitIcon());fit.setPadding(dp(12),dp(12),dp(12),dp(12));addMapButtonFeedback(fit);fit.setElevation(dp(3));fit.setContentDescription("定位当前位置");fit.setOnClickListener(v->{map.setMapStatus(MapStatusUpdateFactory.newMapStatus(new MapStatus.Builder(map.getMapStatus()).rotate(0).build()));requestCurrentLocation();});root.addView(fit,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.RIGHT|Gravity.BOTTOM));
         mapTypeButton=new LinearLayout(this);mapTypeButton.setOrientation(LinearLayout.VERTICAL);mapTypeButton.setGravity(Gravity.CENTER);
         ImageView layerIcon=new ImageView(this);layerIcon.setImageDrawable(new LayerIcon());mapTypeButton.addView(layerIcon,new LinearLayout.LayoutParams(dp(18),dp(18)));
         mapTypeLabel=label("",11,MENU_ICON);mapTypeLabel.setGravity(Gravity.CENTER);mapTypeLabel.setIncludeFontPadding(false);mapTypeButton.addView(mapTypeLabel,new LinearLayout.LayoutParams(-2,-2));
         addMapButtonFeedback(mapTypeButton);mapTypeButton.setElevation(dp(3));mapTypeButton.setOnClickListener(v->toggleMapType());
         root.addView(mapTypeButton,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.RIGHT|Gravity.BOTTOM));updateMapTypeButton();
-        panel=new PhotoGalleryView(this,thumbnails,this::canLoadGalleryImages,
+        panel=new PhotoGalleryView(this,thumbnails,this::canLoadGalleryThumbnails,
             this::closePhotoPanel,this::setPhotoOrder,this::openPhoto);
         root.addView(panel,new FrameLayout.LayoutParams(-1,-1));
         root.setOnApplyWindowInsetsListener((v,insets)->{
@@ -301,6 +322,8 @@ public class MainActivity extends Activity {
     private void setPhotoOrder(boolean oldest){
         if(oldestFirst==oldest||group==null)return;
         nativeThumbnailSelection++;
+        cancelSelectedMedia();
+        galleryReadGate.cancel();
         oldestFirst=oldest;
         group=group.ordered(oldest);
         restorePosition=-1;
@@ -311,9 +334,11 @@ public class MainActivity extends Activity {
         PopupMenu p=new PopupMenu(this,anchor);
         android.view.MenuItem night=p.getMenu().add("暗夜模式");night.setCheckable(true);night.setChecked(darkMode);night.setOnMenuItemClickListener(i->{Appearance.setManual(this,!darkMode);recreate();return true;});
         p.getMenu().add("刷新照片数据").setOnMenuItemClickListener(i->{if(experiment==null)enableExperiment();else reloadGallery();return true;});
+        p.getMenu().add("清除位置索引").setOnMenuItemClickListener(i->{clearLocationIndex();return true;});
+        p.getMenu().add("照片位置元数据权限").setOnMenuItemClickListener(i->{requestMediaLocationPermission();return true;});
         p.getMenu().add("照片 GPS 情况").setOnMenuItemClickListener(i->{showPhotoLocationSummary();return true;});
         p.getMenu().add("百度地图 AK").setOnMenuItemClickListener(i->{showBaiduAkSettings();return true;});
-        p.getMenu().add("隐私说明").setOnMenuItemClickListener(i->{new AlertDialog.Builder(this).setMessage("照片、视频及其已有位置仅在本机只读处理，媒体索引仅保存在内存中；图迹不上传照片、视频、GPS 或媒体索引。图库仅访问当前授权的主卷媒体。冷启动时及点击定位后使用百度定位 SDK，可能读取 Wi-Fi 状态；不后台持续定位、不保存位置历史。跨境地区及海外坐标尚待验证。").setPositiveButton("知道了",null).show();return true;});
+        p.getMenu().add("隐私说明").setOnMenuItemClickListener(i->{new AlertDialog.Builder(this).setMessage("照片和视频仅在本机只读处理；位置索引保存在应用私有数据库中，可从菜单清除，不参与备份。图迹不上传照片、视频、GPS 或媒体索引。仅访问当前授权的主卷媒体，授权变化后重新核对。需要时可授权读取照片位置元数据。冷启动及点击定位后使用百度定位 SDK，可能读取 Wi-Fi 状态；不后台持续定位。跨境地区及海外坐标尚待验证。").setPositiveButton("知道了",null).show();return true;});
         p.getMenu().add("关于图迹 for VIVO").setOnMenuItemClickListener(i->{showAbout();return true;});
         if(BuildConfig.PERSONAL_DEVICE_RELEASE){
             p.getMenu().add("启用图库地图").setOnMenuItemClickListener(i->{enableExperiment();return true;});
@@ -389,7 +414,36 @@ public class MainActivity extends Activity {
     }
     private String confirmationKey(){return BuildConfig.PERSONAL_DEVICE_RELEASE?"personal_gallery_confirmed":"experiment_confirmed";}
     private boolean supportedGallery(){return BuildConfig.PERSONAL_DEVICE_RELEASE?MapDataRepository.isSupportedPersonalRelease(this):MapDataRepository.isSupportedDevice(this);}
-    private MapDataRepository createGallery(){return BuildConfig.PERSONAL_DEVICE_RELEASE?MapDataRepository.forConfirmedPersonalRelease(getApplicationContext(),true):MapDataRepository.forConfirmedExperiment(getApplicationContext(),true);}
+    private MapDataRepository createGallery(){
+        org.example.map002probe.MediaIndexInstaller.install();
+        repositoryMediaLocationPermission=hasMediaLocationPermission();
+        return BuildConfig.PERSONAL_DEVICE_RELEASE?MapDataRepository.forConfirmedPersonalRelease(getApplicationContext(),true):MapDataRepository.forConfirmedExperiment(getApplicationContext(),true);
+    }
+    private boolean hasMediaLocationPermission(){
+        return checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    private void requestMediaLocationPermission(){
+        if(hasMediaLocationPermission()){Toast.makeText(this,"照片位置元数据权限已开启",Toast.LENGTH_SHORT).show();return;}
+        locationPermissionPrompted=true;
+        new AlertDialog.Builder(this).setTitle("读取照片中的位置")
+            .setMessage("部分照片无法从图库接口取得位置。允许读取照片位置元数据后，图迹可以尝试读取这些照片的 EXIF 位置；视频不需要此权限。")
+            .setNegativeButton("暂不",null)
+            .setPositiveButton("继续",(d,w)->requestPermissions(new String[]{android.Manifest.permission.ACCESS_MEDIA_LOCATION},105)).show();
+    }
+    private void clearLocationIndex(){
+        if(experiment==null){Toast.makeText(this,"图库地图尚未启用",Toast.LENGTH_SHORT).show();return;}
+        new AlertDialog.Builder(this).setTitle("清除本地位置索引")
+            .setMessage("清除本机保存的照片和视频位置索引，之后会根据当前授权重新建立。原媒体不会被修改。")
+            .setNegativeButton("取消",null).setPositiveButton("清除",(d,w)->{
+                MapDataRepository repository=experiment;
+                repository.stopAndClear();clearData();
+                if(!repository.clearLocationIndex(ok->handler.post(()->{
+                    if(experiment!=repository)return;
+                    Toast.makeText(this,ok?"位置索引已清除":"清除失败，请重试",Toast.LENGTH_SHORT).show();
+                    if(active)resumeExperiment();
+                })))Toast.makeText(this,"索引正忙，请重试",Toast.LENGTH_SHORT).show();
+            }).show();
+    }
     private boolean hasVideoAccess(){
         if(android.os.Build.VERSION.SDK_INT>=34)return checkSelfPermission("android.permission.READ_MEDIA_VIDEO")==android.content.pm.PackageManager.PERMISSION_GRANTED||checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")==android.content.pm.PackageManager.PERMISSION_GRANTED;
         if(android.os.Build.VERSION.SDK_INT>=33)return checkSelfPermission("android.permission.READ_MEDIA_VIDEO")==android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -408,7 +462,13 @@ public class MainActivity extends Activity {
     }
     private void applyMediaMode(int mode){
         initialMediaChoice=false;mediaMode=mode;getPreferences(MODE_PRIVATE).edit().putInt("media_mode",mode).apply();updateMediaFilter();
-        if(experiment!=null){experiment.stopAndClear();clearData();experiment.setMediaMode(mode);repositoryMediaMode=mode;resumeExperiment();}
+        if(experiment!=null){
+            experiment.setMediaMode(mode);repositoryMediaMode=mode;clearData();
+            if(mode!=0 && hasVideoAccess() && !experiment.includesMedia(true))
+                Toast.makeText(this,"新授权的视频将在下次启动或手动刷新时加入",Toast.LENGTH_LONG).show();
+            if(mode!=2 && !hasPhotoAccess(this)){requestPhotoAccess();return;}
+            if(active&&experiment.state()==MapDataRepository.State.READY)checkRepository();else resumeExperiment();
+        }
     }
     private void showGalleryStatus(String message,Runnable action){
         if(count==null)return;
@@ -425,11 +485,11 @@ public class MainActivity extends Activity {
     private void enableExperiment(){
         if(!supportedGallery()){new AlertDialog.Builder(this).setMessage("图库地图目前仅向 vivo 手机开放，且需要符合当前构建的安全限制。").setPositiveButton("知道了",null).show();return;}
         new AlertDialog.Builder(this).setTitle("启用图库地图")
-            .setMessage(BuildConfig.ALL_DEVICES_TEST?"兼容性测试版允许所有手机尝试读取已授权的主卷照片及其已有位置。使用 vivo 图库接口，其他手机可能无法读取或照片关联不正确；读取结果仅保存在内存中。":"图迹 for VIVO 专为 vivo 手机设计。\n\n读取手机已授权的照片及其已有位置信息，在地图上展示。仅访问主卷，读取结果保存在内存中；授权范围变化时会重新检查。\n\n已在 vivo X300 Pro 上完成实机验证，其他 vivo 机型可以尝试使用，实际兼容性取决于手机系统及图库接口。")
+            .setMessage(BuildConfig.ALL_DEVICES_TEST?"兼容性测试版尝试读取已授权主卷媒体的位置。位置索引保存在应用私有空间，可在菜单清除；其他手机的图库接口和媒体关联可能不兼容。":"图迹 for VIVO 专为 vivo 手机设计。\n\n读取已授权的照片和视频位置，在地图上展示；位置索引保存在应用私有空间，可在菜单清除。授权范围变化时会重新检查。\n\n新的双数据源索引尚待 X300 Pro 实机验证。")
             .setNegativeButton("取消",null).setPositiveButton("确认启用",(d,w)->{
                 getPreferences(MODE_PRIVATE).edit().putBoolean(confirmationKey(),true).apply();
                 if(experiment==null){experiment=createGallery();experiment.setMediaMode(mediaMode);repositoryMediaMode=mediaMode;}
-                requestPhotoAccess();
+                if(mediaMode==2)resumeExperiment();else requestPhotoAccess();
             }).show();
     }
     static boolean hasPhotoAccess(Context context){
@@ -445,20 +505,30 @@ public class MainActivity extends Activity {
     }
     private void resumeExperiment(){
         if(!active||map==null||experiment==null)return;
-        if(!hasPhotoAccess(this)){
+        boolean locationGranted=hasMediaLocationPermission();
+        if(repositoryMediaLocationPermission!=null && repositoryMediaLocationPermission!=locationGranted){
+            experiment.stopAndClear();clearData();locationPermissionPrompted=false;
+        }
+        repositoryMediaLocationPermission=locationGranted;
+        if(mediaMode!=2&&!hasPhotoAccess(this)){
             pendingPhotoReturn=null;
             retainedGallery=null;
             experiment.stopAndClear();
+            boolean scheduled=experiment.discardUnavailableMedia(true,!hasVideoAccess(),ok->handler.post(()->{
+                if(!ok && active && mediaMode!=2 && !hasPhotoAccess(this))
+                    showGalleryStatus("无法清除已撤销授权的位置 · 重试",this::resumeExperiment);
+            }));
             clearData();
             hideScopeCover();
             scopeLabel="未授权";
-            showGalleryStatus("照片未授权 · 调整权限",this::openPhotoPermissionSettings);
+            showGalleryStatus(scheduled?"照片未授权 · 调整权限":"无法清除已撤销授权的位置 · 重试",
+                    scheduled?this::openPhotoPermissionSettings:this::resumeExperiment);
             return;
         }
         if(initialMediaChoice){
             initialMediaChoice=false;
-            if(!hasVideoAccess()&&android.os.Build.VERSION.SDK_INT>=33){
-                pendingMediaMode=1;
+            if(mediaMode!=0&&!hasVideoAccess()&&android.os.Build.VERSION.SDK_INT>=33){
+                pendingMediaMode=mediaMode;
                 if(android.os.Build.VERSION.SDK_INT>=34)requestPermissions(new String[]{"android.permission.READ_MEDIA_VIDEO","android.permission.READ_MEDIA_VISUAL_USER_SELECTED"},104);
                 else requestPermissions(new String[]{"android.permission.READ_MEDIA_VIDEO"},104);
                 return;
@@ -470,6 +540,8 @@ public class MainActivity extends Activity {
         if(displayedScope>=0)showScopeCover();
         showGalleryStatus("正在检查照片授权",null);
         MapDataRepository repository=experiment;
+        if(repository.state()==MapDataRepository.State.INACTIVE||repository.state()==MapDataRepository.State.IDLE)
+            repository.setAuthorizedMedia(hasPhotoAccess(this),hasVideoAccess());
         repository.resumeChecked(state->handler.post(()->{if(active&&experiment==repository)checkRepository();}));
         handler.removeCallbacks(checkLoad);handler.postDelayed(checkLoad,200);
     }
@@ -482,6 +554,7 @@ public class MainActivity extends Activity {
         if(!active||experiment==null||count==null)return;
         MapDataRepository.State state=experiment.state();
         handler.removeCallbacks(checkLoad);
+        updateIndexStatus(state);
         if(state==MapDataRepository.State.ACCESS_DENIED&&mediaMode!=0&&hasPhotoAccess(this)){
             Toast.makeText(this,"视频访问不可用，已切回照片",Toast.LENGTH_SHORT).show();applyMediaMode(0);return;
         }
@@ -489,26 +562,40 @@ public class MainActivity extends Activity {
             if(mediaMode!=0&&!hasVideoAccess()){
                 Toast.makeText(this,"视频访问不可用，已切回照片",Toast.LENGTH_SHORT).show();applyMediaMode(0);return;
             }
-            if(mediaMode!=0&&android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.READ_MEDIA_VIDEO")!=android.content.pm.PackageManager.PERMISSION_GRANTED&&experiment.visibleVideoCount()==0){
-                Toast.makeText(this,"没有可访问的视频，已切回照片",Toast.LENGTH_SHORT).show();applyMediaMode(0);return;
+            if(experiment.needsPhotoLocationPermission()&&!hasMediaLocationPermission()&&!locationPermissionPrompted){
+                locationPermissionPrompted=true;
+                handler.post(()->{if(active && experiment!=null && experiment.needsPhotoLocationPermission())requestMediaLocationPermission();});
             }
             long token=experiment.scopeToken();
             if(token<0)return;
-            if(displayedScope!=token){clearData();displayedScope=token;}
+            boolean dataChanged=false;
+            if(displayedScope!=token){clearData();displayedScope=token;displayedRevision=experiment.snapshotRevision();dataChanged=true;}
+            else if(displayedRevision!=experiment.snapshotRevision() && !groupMode && !openingCluster){
+                displayedRevision=experiment.snapshotRevision();viewport=null;panState=null;viewportDirty=true;dataChanged=true;
+            }
             restorePreviewReturn();
             hideScopeCover();
+            boolean readsWereBlocked=galleryReadGate.blocked();
+            galleryReadGate.scopeVerified();
+            if(readsWereBlocked&&!galleryReadGate.blocked()&&groupMode)restartVisibleImages();
             if(viewportDirty||viewport==null){
                 showGalleryStatus("正在查找此范围的照片",null);
-                schedule();
+                if(dataChanged||!experiment.indexing())schedule();
             }else{
                 showViewportStatus(markers.isEmpty());
                 if(groupMode)restartVisibleImages();else loadMarkerCovers();
             }
+            if(experiment.indexing())handler.postDelayed(checkLoad,300);
             return;
         }
         if(state==MapDataRepository.State.LOADING||state==MapDataRepository.State.IDLE){
-            showGalleryStatus("正在读取照片位置",null);
-            if(scopeCover!=null)scopeCover.setText("正在读取照片位置");
+            if(experiment.needsPhotoLocationPermission()&&!hasMediaLocationPermission()&&!locationPermissionPrompted){
+                locationPermissionPrompted=true;
+                handler.post(()->{if(active && experiment!=null && experiment.needsPhotoLocationPermission())requestMediaLocationPermission();});
+            }
+            String progress=experiment.indexProgress();
+            showGalleryStatus(progress==null?"正在读取照片位置":progress,null);
+            if(scopeCover!=null)scopeCover.setText(progress==null?"正在读取照片位置":progress);
             handler.postDelayed(checkLoad,300);
             return;
         }
@@ -516,19 +603,36 @@ public class MainActivity extends Activity {
         retainedGallery=null;
         clearData();
         hideScopeCover();
-        if(state==MapDataRepository.State.SCOPE_CHANGED && !rebuiltAfterMediaChange){
-            rebuiltAfterMediaChange=true;
-            resumeExperiment();
-            return;
-        }
         switch(state){
-            case CAPACITY_EXCEEDED: showGalleryStatus("授权媒体超过 10 万条 · 调整授权",this::openPhotoPermissionSettings);break;
+            case CAPACITY_EXCEEDED: showGalleryStatus("授权媒体过多 · 调整授权",this::openPhotoPermissionSettings);break;
             case PROVIDER_INCOMPATIBLE: showGalleryStatus("图库接口不可用或不兼容 · 查看详情",this::showProviderFailure);break;
             case ACCESS_DENIED: showGalleryStatus("照片访问被拒绝 · 调整权限",this::openPhotoPermissionSettings);break;
             case VOLUME_UNSUPPORTED: showGalleryStatus("当前存储卷不符合主卷限制",null);break;
+            case SCOPE_CHANGED: showGalleryStatus("图库或授权已变化 · 重启图迹后更新",null);break;
             case IDENTITY_UNVERIFIED: showGalleryStatus("设备未通过照片地图校验",null);break;
-            default: showGalleryStatus("照片位置读取失败 · 重试",this::reloadGallery);
+            default: showGalleryStatus("照片位置读取失败 · 查看详情",this::showIndexFailure);
         }
+    }
+    private void updateIndexStatus(MapDataRepository.State state){
+        if(indexStatus==null)return;
+        if(experiment.indexing()){
+            handler.removeCallbacks(hideIndexComplete);indexWasRunning=true;
+            String progress=experiment.indexProgress();
+            indexStatus.setText(progress==null?"正在准备位置索引":progress);
+            indexStatus.setVisibility(View.VISIBLE);
+        }else if(indexWasRunning){
+            indexWasRunning=false;
+            if(state==MapDataRepository.State.READY){
+                indexStatus.setText("位置索引已完成");indexStatus.setVisibility(View.VISIBLE);
+                handler.removeCallbacks(hideIndexComplete);handler.postDelayed(hideIndexComplete,5000);
+            }else indexStatus.setVisibility(View.GONE);
+        }
+    }
+    private void showIndexFailure(){
+        String detail=experiment==null?null:experiment.indexFailureDetails();
+        new AlertDialog.Builder(this).setTitle("位置索引读取失败")
+            .setMessage((detail==null?"暂时无法读取图库，请稍后重试。":detail)+"\n\n已完成的索引仍保存在本机。")
+            .setNegativeButton("关闭",null).setPositiveButton("重试",(d,w)->reloadGallery()).show();
     }
     private void showProviderFailure(){
         String detail=experiment==null?null:experiment.providerFailureDetails();
@@ -539,7 +643,8 @@ public class MainActivity extends Activity {
             .setPositiveButton("重试",(d,w)->reloadGallery()).show();
     }
     private void showViewportStatus(boolean emptyViewport){
-        if(!emptyViewport)showGalleryStatus(null,null);
+        if(experiment.indexing() && emptyViewport)showGalleryStatus("正在查找位置，结果会陆续显示",null);
+        else if(!emptyViewport)showGalleryStatus(null,null);
         else if(experiment.validCount()==0){
             showGalleryStatus(mediaMode==0?"授权照片中没有可用的位置 · 查看详情":"授权媒体中没有可用的位置",mediaMode==0?this::showPhotoLocationSummary:null);
         }else showGalleryStatus(mediaMode==0?"此范围没有照片":"此范围没有媒体",null);
@@ -600,7 +705,7 @@ public class MainActivity extends Activity {
         }
         galleryBars=groupMode;
     }
-    private void closePhotoPanel(){nativeThumbnailSelection++;cancelPhotoLoad();clearVisibleImages();groupMode=false;group=null;renderList();loadMarkerCovers();}
+    private void closePhotoPanel(){nativeThumbnailSelection++;cancelSelectedMedia();galleryReadGate.cancel();cancelPhotoLoad();clearVisibleImages();groupMode=false;group=null;renderList();loadMarkerCovers();if(experiment!=null&&displayedRevision!=experiment.snapshotRevision())checkRepository();}
     private long lastExitBack=-1;
     private boolean exitRequested;
     @Override public void onBackPressed(){
@@ -649,7 +754,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){stopLocation();Toast.makeText(this,"定位暂不可用",Toast.LENGTH_SHORT).show();}
     }
     private void stopLocation(){handler.removeCallbacks(locationTimeout);LocationClient client=locationClient;locationClient=null;if(client!=null){if(locationListener!=null)client.unRegisterLocationListener(locationListener);client.stop();}locationListener=null;}
-    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(request==104){if(hasVideoAccess())applyMediaMode(pendingMediaMode);else {Toast.makeText(this,"未授予视频权限，继续显示照片",Toast.LENGTH_SHORT).show();applyMediaMode(0);}return;}if(request==103){resumeExperiment();return;}if(request==102){if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED||checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)requestCurrentLocation();else Toast.makeText(this,"未授予位置权限，仍可浏览照片地图",Toast.LENGTH_LONG).show();}}
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(request==105){if(hasMediaLocationPermission())reloadGallery();else Toast.makeText(this,"未授予照片位置元数据权限，部分照片可能没有位置",Toast.LENGTH_LONG).show();return;}if(request==104){if(hasVideoAccess())applyMediaMode(pendingMediaMode);else {Toast.makeText(this,"未授予视频权限，继续显示照片",Toast.LENGTH_SHORT).show();applyMediaMode(0);}return;}if(request==103){resumeExperiment();return;}if(request==102){if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED||checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)requestCurrentLocation();else Toast.makeText(this,"未授予位置权限，仍可浏览照片地图",Toast.LENGTH_LONG).show();}}
     private void schedule(){schedule(false);}
     private void schedule(boolean panReuse){
         if(!active)return;
@@ -1043,6 +1148,15 @@ public class MainActivity extends Activity {
             &&position>=0&&position<selected.size()&&item!=null
             &&selected.get(position).uri.equals(item.uri)&&selected.isVideo(position)==item.video;
     }
+    private boolean validSelectionOrCancel(GalleryPhotoList selected,int position,PhotoItem item,long selection){
+        if(validSelection(selected,position,item,selection))return true;
+        if(selection==nativeThumbnailSelection){
+            cancelSelectedMedia();
+            galleryReadGate.cancel();
+            if(canLoadGalleryImages())restartVisibleImages();
+        }
+        return false;
+    }
     private void openPhoto(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail){
         if(BuildConfig.DEBUG&&"io.github.szzeng.mapalbum.experiment".equals(BuildConfig.APPLICATION_ID)&&selected.size()>=8){
             new AlertDialog.Builder(this).setTitle("Debug：队列对照")
@@ -1115,37 +1229,56 @@ public class MainActivity extends Activity {
         }
     }
     private void openPhotoNormally(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail){
+        if(!validSelection(selected,position,item,nativeThumbnailSelection))return;
         long selection=++nativeThumbnailSelection;
-        if(!validSelection(selected,position,item,selection))return;
+        cancelSelectedMedia();
+        galleryReadGate.prepare();
+        cancelMarkerCovers();
+        cancelVisibleImages();
+        thumbnails.cancelPending();
         if(GalleryViewerPolicy.useInternalViewer(selected.size())){
-            openPreview(selected,position);
+            openSelectedPreview(selected,position,selection);
             return;
         }
         if(thumbnail==null){
-            ThumbnailLoader.Request request=thumbnails.tryLoad(item.uri,item.mediaVersion,384,bitmap->{
-                if(validSelection(selected,position,item,selection))prepareSelectedMedia(selected,position,item,bitmap,selection);
+            selectedMediaRequest=thumbnails.tryLoad(item.uri,item.mediaVersion,384,bitmap->{
+                if(!validSelectionOrCancel(selected,position,item,selection))return;
+                selectedMediaRequest=null;
+                prepareSelectedMedia(selected,position,item,bitmap,selection);
             });
-            if(request!=null)return;
+            if(selectedMediaRequest!=null)return;
         }
         prepareSelectedMedia(selected,position,item,thumbnail,selection);
     }
     private void prepareSelectedMedia(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail,long selection){
-        if(!validSelection(selected,position,item,selection))return;
+        if(!validSelectionOrCancel(selected,position,item,selection))return;
         if(!item.video&&thumbnail!=null){
             Bitmap preview=thumbnail;
-            if(thumbnails.tryReadOrientation(item.uri,degrees->{
-                if(validSelection(selected,position,item,selection))
-                    openSelectedMedia(selected,position,item,degrees==null?null:preview,degrees==null?0:degrees,selection);
-            }))return;
+            selectedMediaRequest=thumbnails.tryReadOrientation(item.uri,degrees->{
+                if(!validSelectionOrCancel(selected,position,item,selection))return;
+                selectedMediaRequest=null;
+                openSelectedMedia(selected,position,item,degrees==null?null:preview,degrees==null?0:degrees,selection);
+            });
+            if(selectedMediaRequest!=null)return;
             thumbnail=null;
         }
         openSelectedMedia(selected,position,item,thumbnail,0,selection);
     }
     private void openSelectedMedia(GalleryPhotoList selected,int position,PhotoItem item,Bitmap thumbnail,int orientation,long selection){
-        if(!validSelection(selected,position,item,selection))return;
+        if(!validSelectionOrCancel(selected,position,item,selection))return;
         pendingPhotoReturn=snapshotGallery();
         if(openNativeGallery(selected.size(),position,selected::mediaKeyAt,thumbnail,orientation,item.uri))return;
-        if(validSelection(selected,position,item,selection))openPreview(selected,position);
+        if(validSelection(selected,position,item,selection))openSelectedPreview(selected,position,selection);
+    }
+    private void openSelectedPreview(GalleryPhotoList selected,int position,long selection){
+        try{openPreview(selected,position);}
+        catch(RuntimeException unavailable){
+            if(selection==nativeThumbnailSelection){pendingPhotoReturn=null;galleryReadGate.cancel();restartVisibleImages();}
+            Toast.makeText(this,"照片暂时无法打开，请重试",Toast.LENGTH_SHORT).show();
+        }
+    }
+    private void cancelSelectedMedia(){
+        if(selectedMediaRequest!=null){selectedMediaRequest.cancel();selectedMediaRequest=null;}
     }
     private boolean openNativeGallery(int count,int index,java.util.function.IntToLongFunction keyAt,Bitmap thumbnail,int orientation){
         return openNativeGallery(count,index,keyAt,thumbnail,orientation,null);
@@ -1179,11 +1312,16 @@ public class MainActivity extends Activity {
     private boolean canLoadGalleryImages(){
         return active&&groupMode&&displayedScope>=0&&experiment!=null&&experiment.scopeToken()==displayedScope;
     }
+    private boolean canLoadGalleryThumbnails(){return !galleryReadGate.blocked()&&canLoadGalleryImages();}
     private void cancelVisibleImages(){if(panel!=null)panel.cancelImages();}
     private void restartVisibleImages(){if(panel!=null)panel.restartImages();}
     private void clearVisibleImages(){if(panel!=null)panel.clearImages();}
     private void clearData(){
+        nativeThumbnailSelection++;
+        cancelSelectedMedia();
+        galleryReadGate.cancel();
         displayedScope=-1;
+        displayedRevision=-1;
         cancelRequests();
         viewport=null;
         clusterProjection=null;
@@ -1234,12 +1372,25 @@ public class MainActivity extends Activity {
         if(scopeCover!=null){root.removeView(scopeCover);scopeCover=null;}
     }
     private void resumeMapView(){if(active&&view!=null&&!mapResumed){view.onResume();mapResumed=true;}}
-    @Override protected void onResume(){super.onResume();active=true;if(launchingNativeViewer&&displayedScope>=0)showScopeCover();launchingNativeViewer=false;if(view!=null){resumeMapView();resumeExperiment();locateOnColdStart();}}
+    @Override protected void onResume(){super.onResume();active=true;
+        if(!mediaVolumeReceiverRegistered){
+            android.content.IntentFilter filter=new android.content.IntentFilter();
+            filter.addAction(Intent.ACTION_MEDIA_MOUNTED);filter.addAction(Intent.ACTION_MEDIA_UNMOUNTED);
+            filter.addAction(Intent.ACTION_MEDIA_EJECT);filter.addAction(Intent.ACTION_MEDIA_REMOVED);
+            filter.addAction(Intent.ACTION_MEDIA_BAD_REMOVAL);filter.addDataScheme("file");
+            if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(mediaVolumeReceiver,filter,Context.RECEIVER_EXPORTED);
+            else registerReceiver(mediaVolumeReceiver,filter);
+            mediaVolumeReceiverRegistered=true;
+        }
+        if(launchingNativeViewer&&displayedScope>=0)showScopeCover();launchingNativeViewer=false;if(view!=null){resumeMapView();resumeExperiment();locateOnColdStart();}}
     @Override protected void onPause(){
         if(BuildConfig.DEBUG&&debugWarmup!=null&&launchingNativeViewer)debugWarmup.left=true;
         lastExitBack=-1;
         active=false;
+        if(mediaVolumeReceiverRegistered){unregisterReceiver(mediaVolumeReceiver);mediaVolumeReceiverRegistered=false;}
         nativeThumbnailSelection++;
+        cancelSelectedMedia();
+        galleryReadGate.paused();
         if(placeSearch!=null)placeSearch.close();
         if(displayedScope>=0&&!launchingNativeViewer)showScopeCover();
         boolean needsRedraw=viewportDirty;

@@ -379,7 +379,7 @@ final class PhotoGalleryView extends LinearLayout {
             setForeground(new RippleDrawable(ColorStateList.valueOf(ripple),null,rounded(0xffffffff,7)));
             setClipToOutline(true);
             setOnClickListener(v->{
-                if(photo==null||!canLoad.getAsBoolean())return;
+                if(photo==null)return;
                 Drawable drawable=getDrawable();
                 Bitmap bitmap=drawable instanceof BitmapDrawable?((BitmapDrawable)drawable).getBitmap():null;
                 if (BuildConfig.DEBUG) {

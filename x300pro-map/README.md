@@ -7,7 +7,7 @@
 ## 工程信息
 
 - applicationId / namespace：`io.github.szzeng.mapalbum`
-- 当前版本：`0.4.4`（versionCode `9`），Release APK 仅支持 ARM64
+- 当前版本：`0.4.10`（versionCode `15`），Release APK 仅支持 ARM64
 - minSdk：29（Android 10）
 - compileSdk：34
 - JDK：17
@@ -34,10 +34,10 @@
 ## 数据与安全边界
 
 - 仅在用户确认并授予权限后启用图库地图。
-- 当前只支持 Android MediaStore 主卷；位置索引仅保存在进程内存中。
-- 可见媒体 ID 容量上限为 100,000；视频不可用时隔离视频读取，照片仍按原有权限及安全检查处理。
-- 通过 MediaStore 当前可见媒体 ID 与 vivo Provider 记录关联已有 GPS；视频必须通过类型、路径及有效坐标校验；不重新扫描 EXIF、不写入 Provider、不建立持久化照片或 GPS 数据库。
-- 照片和视频元数据与系统缩略图按视野和用户操作读取；缩略图缓存仅在内存中，受 32 MiB 上限约束。
+- 当前只支持 Android MediaStore 主卷；位置索引持久保存在应用私有 SQLite，不参与备份，可从菜单清除。
+- 可见媒体 ID 按实际数量分配内存，超过十万条时的实机性能尚待验证；视频不可用时隔离视频读取，照片仍按原有权限及安全检查处理。
+- 通过当前可见 MediaStore ID 与 vivo Provider 记录关联已有 GPS；视频必须通过类型和路径验证。Provider 不可用或无法匹配时，照片尝试 EXIF，视频尝试容器位置元数据；不修改原媒体或 Provider。
+- 展示所需的媒体详细信息与系统缩略图按视野和用户操作读取；完整启动时对账位置索引，启动后可手动刷新，不自动同步；缩略图缓存仅在内存中，受 32 MiB 上限约束。
 - 不后台持续定位，不保存位置历史。
 - 地图位置支持全球视野，但当前境内外坐标转换使用近似区域判断，不能视为已完成全球坐标验证。边境附近和海外照片需结合实际地点核对。
 - 百度地图、POI 搜索和定位服务需要网络与有效 AK。境外底图可能按请求网格计费，详见 [百度境外地图服务说明](https://lbsyun.baidu.com/docs/android?title=androidsdk/guide/create-map/showmap/abroad)。
