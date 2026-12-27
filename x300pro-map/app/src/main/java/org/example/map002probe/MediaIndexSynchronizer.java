@@ -65,6 +65,39 @@ final class MediaIndexSynchronizer implements MapDataRepository.IndexBackend {
                     || completedGeneration!=MediaStore.getGeneration(context,VOLUME);
         } catch(RuntimeException failure){return true;}
     }
+    /** Restore last-run points immediately; reconciliation validates each identity afterward. */
+    public PrimitiveLocationSet loadStartupCache(boolean photos,boolean videos,CancellationSignal signal){
+        signal.throwIfCanceled();
+        try(Cursor state=store.syncState(VOLUME)){
+            String currentVersion=MediaStore.getVersion(context);
+            if(currentVersion==null||!state.moveToFirst()||!currentVersion.equals(state.getString(state.getColumnIndexOrThrow("media_store_version"))))return null;
+        }
+        boolean images=photos&&hasReadPermission(false),movies=videos&&hasReadPermission(true);
+        try(Cursor imageRows=images?store.validLocations(VOLUME,1):null;Cursor videoRows=movies?store.validLocations(VOLUME,2):null){
+            int capacity=(imageRows==null?0:imageRows.getCount())+(videoRows==null?0:videoRows.getCount());
+            if(capacity==0)return null;
+            PrimitiveLocationSet result=new PrimitiveLocationSet(capacity);
+            try{
+                appendStartupRows(imageRows,false,result,signal);
+                appendStartupRows(videoRows,true,result,signal);
+                if(result.size()==0){result.close();return null;}
+                result.seal();return result;
+            }catch(RuntimeException failure){result.close();throw failure;}
+        }
+    }
+    private void appendStartupRows(Cursor rows,boolean video,PrimitiveLocationSet output,CancellationSignal signal){
+        if(rows==null)return;
+        int id=rows.getColumnIndexOrThrow("media_id"),lat=rows.getColumnIndexOrThrow("latitude"),lon=rows.getColumnIndexOrThrow("longitude");
+        int source=rows.getColumnIndexOrThrow("gps_source"),parser=rows.getColumnIndexOrThrow("parser_version"),modified=rows.getColumnIndexOrThrow("date_modified");
+        while(rows.moveToNext()){
+            signal.throwIfCanceled();
+            if(rows.getInt(parser)!=PARSER_VERSION || (rows.getInt(source)==LocationIndexStore.ANDROID_EXIF&&!hasPhotoLocationPermission()))continue;
+            if(rows.isNull(id)||rows.isNull(lat)||rows.isNull(lon))continue;
+            double latitude=rows.getDouble(lat),longitude=rows.getDouble(lon);
+            if(!Double.isFinite(latitude)||!Double.isFinite(longitude)||latitude< -90||latitude>90||longitude< -180||longitude>180||(latitude==0&&longitude==0))continue;
+            long raw=rows.getLong(id);output.add(video?MediaIdentity.video(raw):MediaIdentity.photo(raw),latitude,longitude,rows.getLong(modified));
+        }
+    }
     public void begin(long[] ids,CancellationSignal signal) {
         signal.throwIfCanceled();
         version=MediaStore.getVersion(context);

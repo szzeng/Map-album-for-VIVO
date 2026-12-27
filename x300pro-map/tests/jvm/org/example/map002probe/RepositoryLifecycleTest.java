@@ -55,6 +55,7 @@ public final class RepositoryLifecycleTest {
   Backend flaky=new Backend(){int attempts;@Override public long[] visibleIds(int n,CancellationSignal c){if(attempts++<2)throw new IllegalStateException("transient");return super.visibleIds(n,c);}};MapDataRepository recovered=MapDataRepository.forSyntheticFixture(flaky);recovered.foreground();waitState(recovered,MapDataRepository.State.READY);check(recovered.validCount()==2);recovered.close();
   Backend mismatch=new Backend();mismatch.wrongMetadata=true;MapDataRepository badMetadata=MapDataRepository.forSyntheticFixture(mismatch);badMetadata.foreground();waitState(badMetadata,MapDataRepository.State.READY);CountDownLatch invalidBatch=new CountDownLatch(1);badMetadata.query(22,24,112,114,w->{check(badMetadata.metadataBatchNow(new long[]{1,2})==null);invalidBatch.countDown();});check(invalidBatch.await(4,TimeUnit.SECONDS));check(badMetadata.state()==MapDataRepository.State.FAILED);badMetadata.close();
   checkSelectionCancellationAndRecovery();
+  checkMissingTimelineItemIsSkipped();
   checkTimelineCancellationAndOrdering();
   checkVideoFailureIsolation();
   checkVideoMetadataFailure();
@@ -68,6 +69,14 @@ public final class RepositoryLifecycleTest {
   check(merged.size()==2&&merged.idAt(0)==1&&merged.latitudeAt(0)==11&&merged.idAt(1)==3);
   merged.close();processedPoints.close();cachedPoints.close();
   System.out.println("RepositoryLifecycleTest: passed");
+ }
+ private static void checkMissingTimelineItemIsSkipped()throws Exception{
+  Backend source=new Backend(){@Override public MediaStoreLookup.Metadata metadata(long id,CancellationSignal signal){if(id==2)throw new MapDataRepository.MediaScopeChangedException();return new MediaStoreLookup.Metadata(id);}};
+  try(MapDataRepository repository=MapDataRepository.forSyntheticFixture(source)){
+   repository.foreground();waitState(repository,MapDataRepository.State.READY);CountDownLatch done=new CountDownLatch(1);
+   check(repository.loadPhotoTimeline(new long[]{1,2},timeline->{check(timeline!=null&&timeline.order(false).size()==1&&timeline.order(false).idAt(0)==1);done.countDown();})!=null);
+   check(done.await(4,TimeUnit.SECONDS));check(repository.state()==MapDataRepository.State.READY);
+  }
  }
  private static void checkVideoFailureIsolation(){
   long photo=io.github.szzeng.mapalbum.MediaIdentity.photo(7),video=io.github.szzeng.mapalbum.MediaIdentity.video(7);

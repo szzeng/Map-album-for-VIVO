@@ -54,7 +54,7 @@ final class LocationIndexStore implements AutoCloseable {
         selection.append(')');
         return helper.getReadableDatabase().query("media_location",null,selection.toString(),args,null,null,null);
     }
-    /** Callers must intersect this result with a freshly verified authorized scope. */
+    /** Last-run locations; callers reconcile identities and permissions after restoring them. */
     Cursor validLocations(String volume, int type) {
         return helper.getReadableDatabase().query("media_location",null,
                 "volume_name=? AND media_type=? AND gps_status=?",

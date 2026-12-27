@@ -117,7 +117,6 @@ public final class MediaStoreLookup {
                 versions[index]=modified;
             }
         }
-        for(int i=from;i<to;i++)if(dates[i]<0)throw new MapDataRepository.MediaScopeChangedException();
         cancel.throwIfCanceled();
     }
     Bitmap thumbnail(long id,CancellationSignal cancel) {

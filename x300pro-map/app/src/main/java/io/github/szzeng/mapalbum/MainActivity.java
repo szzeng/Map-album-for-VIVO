@@ -1083,6 +1083,11 @@ public class MainActivity extends Activity {
         rebuiltAfterMediaChange=false;
         showViewportStatus(false);
         GalleryPhotoList items=new GalleryPhotoList(timeline,false);
+        if(items.isEmpty()){
+            if(groupMode){groupMode=false;renderList();}
+            Toast.makeText(this,"这些照片已删除或暂时无法访问",Toast.LENGTH_SHORT).show();
+            return;
+        }
         cancelMarkerCovers();
         group=items;
         oldestFirst=false;

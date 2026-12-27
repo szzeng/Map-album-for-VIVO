@@ -24,6 +24,7 @@ public final class MapDataRepository implements AutoCloseable {
     public interface IndexFactory { IndexBackend create(Context context,PrimaryPhotoSource photo,PrimaryVideoSource video); }
     public interface IndexBackend {
         void begin(long[] ids,CancellationSignal signal);
+        default PrimitiveLocationSet loadStartupCache(boolean photos,boolean videos,CancellationSignal signal){return null;}
         PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal);
         default PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,Callback<PrimitiveLocationSet> partial){return loadCached(ids,signal);}
         void verifyCached(CancellationSignal signal);
@@ -61,8 +62,10 @@ public final class MapDataRepository implements AutoCloseable {
         default void timelineBatch(long[] ids,int from,int to,long[] dates,long[] versions,CancellationSignal signal){
             for(int i=from;i<to;i++){
                 signal.throwIfCanceled();
-                MediaStoreLookup.Metadata item=metadata(ids[i],signal);
-                if(item==null||item.id!=ids[i])throw new MediaScopeChangedException();
+                MediaStoreLookup.Metadata item;
+                try{item=metadata(ids[i],signal);}catch(MediaScopeChangedException missing){dates[i]=-1;continue;}
+                if(item==null){dates[i]=-1;continue;}
+                if(item.id!=ids[i])throw new IllegalStateException("metadata identity mismatch");
                 dates[i]=item.dateTaken==null?0:item.dateTaken;
                 versions[i]=item.mediaVersion;
             }
@@ -322,7 +325,10 @@ public final class MapDataRepository implements AutoCloseable {
                     }
                     backend.timelineBatch(ids,from,to,dates,versions,request.signal);
                 }
-                if(current(ticket,scopeSignal)&&!request.signal.isCanceled())result=new PhotoTimeline(ids,dates,versions,request.signal);
+                if(current(ticket,scopeSignal)&&!request.signal.isCanceled()){
+                    int n=0;for(int i=0;i<ids.length;i++)if(dates[i]>=0){ids[n]=ids[i];dates[n]=dates[i];versions[n]=versions[i];n++;}
+                    result=new PhotoTimeline(Arrays.copyOf(ids,n),Arrays.copyOf(dates,n),Arrays.copyOf(versions,n),request.signal);
+                }
             }catch(android.os.OperationCanceledException canceled){
                 return;
             }catch(VideoReadException unavailable){
@@ -626,6 +632,22 @@ public final class MapDataRepository implements AutoCloseable {
     private void loadAttempt(long ticket,CancellationSignal signal) {
         PrimitiveLocationSet candidate=null,cached=null;
         try {
+            DeviceBackend device=backend instanceof DeviceBackend?(DeviceBackend)backend:null;
+            if(device!=null && !hasSnapshot(ticket,signal)){
+                indexStage="读取本地索引";
+                PrimitiveLocationSet startup=device.loadStartupCache(signal);
+                if(startup!=null){
+                    try{
+                        long[] startupIds=new long[startup.size()];int videos=0;
+                        for(int i=0;i<startupIds.length;i++){signal.throwIfCanceled();startupIds[i]=startup.idAt(i);if(MediaIdentity.isVideo(startupIds[i]))videos++;}
+                        device.videoCount=videos;
+                        if(publishSnapshot(ticket,signal,startupIds,startup)){
+                            startup=null;
+                            synchronized(this){if(current(ticket,signal))backgroundRefresh=true;}
+                        }else startup=null;
+                    }finally{if(startup!=null)startup.close();}
+                }
+            }
             indexStage="读取授权范围";
             if(backend instanceof DeviceBackend)((DeviceBackend)backend).source.resetCounts();
             long[] ids=backend.visibleIds(CAPACITY,signal);signal.throwIfCanceled();
@@ -633,7 +655,6 @@ public final class MapDataRepository implements AutoCloseable {
             if(ids.length>CAPACITY)throw new PrimaryPhotoSource.CapacityException();
             for(int i=0;i<ids.length;i++)if(ids[i]<0 || (i>0 && ids[i]<=ids[i-1]))throw new IllegalStateException("invalid identities");
             if(deviceEnabled && !backend.scopeUnchanged(ids,signal))throw new MediaScopeChangedException();
-            DeviceBackend device=backend instanceof DeviceBackend?(DeviceBackend)backend:null;
             if(device!=null){
                 indexStage="读取本地索引";
                 device.beginIndex(ids,signal);
@@ -799,6 +820,7 @@ public final class MapDataRepository implements AutoCloseable {
         private volatile int mode,videoCount,scopeMode=-1;private volatile boolean videoEnumerated;
         DeviceBackend(Context context){source=new PrimaryPhotoSource(context);video=new PrimaryVideoSource(context);media=new MediaStoreLookup(context);IndexFactory factory=indexFactory;index=factory==null?null:factory.create(context,source,video);}
         void beginIndex(long[] ids,CancellationSignal signal){if(index!=null)index.begin(ids,signal);}
+        PrimitiveLocationSet loadStartupCache(CancellationSignal signal){return index==null?null:index.loadStartupCache(includePhotos(),includeVideos(),signal);}
         PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal){return index==null?null:index.loadCached(ids,signal);}
         PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,Callback<PrimitiveLocationSet> partial){return index==null?null:index.loadCachedProgress(ids,signal,partial);}
         void verifyCached(CancellationSignal signal){if(index!=null)index.verifyCached(signal);}
