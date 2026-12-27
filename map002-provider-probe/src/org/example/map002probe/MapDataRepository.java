@@ -20,13 +20,15 @@ public final class MapDataRepository implements AutoCloseable {
     }
     static final class VideoReadException extends IllegalStateException { VideoReadException(Throwable cause){super(cause);} }
     public interface Callback<T> { void complete(T value); }
+    /** The accumulating value is borrowed only for the duration of this synchronous callback. */
+    public interface CacheProgress { void complete(PrimitiveLocationSet value,int processedCount); }
     /** Optional app-owned persistence implementation; the probe remains independently buildable. */
     public interface IndexFactory { IndexBackend create(Context context,PrimaryPhotoSource photo,PrimaryVideoSource video); }
     public interface IndexBackend {
         void begin(long[] ids,CancellationSignal signal);
         default PrimitiveLocationSet loadStartupCache(boolean photos,boolean videos,CancellationSignal signal){return null;}
         PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal);
-        default PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,Callback<PrimitiveLocationSet> partial){return loadCached(ids,signal);}
+        default PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,CacheProgress partial){return loadCached(ids,signal);}
         void verifyCached(CancellationSignal signal);
         boolean canResumeInterrupted(CancellationSignal signal);
         void appendBatch(long[] ids,int from,int to,PrimitiveLocationSet output,CancellationSignal signal);
@@ -89,6 +91,19 @@ public final class MapDataRepository implements AutoCloseable {
             synchronized(owner){
                 if(!owner.currentQuery(epoch,signal,queryEpoch,querySignal)||owner.cache!=data||index<0||index>=count)return null;
                 synchronized(data){int at=indexes[index];return new Point(data.idAt(at),data.latitudeAt(at),data.longitudeAt(at),data.versionAt(at));}
+            }
+        }
+        /** Copy a bounded group of primitive values without allocating per-point objects. */
+        public boolean copyPoints(int from,int length,long[] ids,long[] versions,double[] latitudes,double[] longitudes){
+            if(from<0||length<0||ids==null||versions==null||latitudes==null||longitudes==null
+                    ||ids.length<length||versions.length<length||latitudes.length<length||longitudes.length<length)throw new IllegalArgumentException();
+            synchronized(owner){
+                if(!owner.currentQuery(epoch,signal,queryEpoch,querySignal)||owner.cache!=data||from>count||length>count-from)return false;
+                synchronized(data){for(int i=0;i<length;i++){
+                    int at=indexes[from+i];ids[i]=data.idAt(at);versions[i]=data.versionAt(at);
+                    latitudes[i]=data.latitudeAt(at);longitudes[i]=data.longitudeAt(at);
+                }}
+                return true;
             }
         }
     }
@@ -654,25 +669,33 @@ public final class MapDataRepository implements AutoCloseable {
             if(ids==null)throw new IllegalStateException("invalid scope");
             if(ids.length>CAPACITY)throw new PrimaryPhotoSource.CapacityException();
             for(int i=0;i<ids.length;i++)if(ids[i]<0 || (i>0 && ids[i]<=ids[i-1]))throw new IllegalStateException("invalid identities");
-            if(deviceEnabled && !backend.scopeUnchanged(ids,signal))throw new MediaScopeChangedException();
+            PrimitiveLocationSet prior;
+            synchronized(this){prior=current(ticket,signal)?cache:null;}
+            if(prior!=null){
+                PrimitiveLocationSet authorized=null;boolean alreadyContained;
+                synchronized(prior){
+                    signal.throwIfCanceled();alreadyContained=prior.entirelyWithin(ids,signal);
+                    if(!alreadyContained)authorized=PrimitiveLocationSet.retainedSnapshot(prior,ids,signal);
+                }
+                if(alreadyContained){synchronized(this){if(current(ticket,signal)&&cache==prior){scope=ids;visibleCount=ids.length;}}}
+                else publishSnapshot(ticket,signal,ids,authorized);
+            }
             if(device!=null){
                 indexStage="读取本地索引";
                 device.beginIndex(ids,signal);
-                cached=device.loadCachedProgress(ids,signal,partial->{
-                    PrimitiveLocationSet result=partial,previous;
+                cached=device.loadCachedProgress(ids,signal,(partial,processedCount)->{
+                    PrimitiveLocationSet result=null,previous;
                     try{
                         device.verifyCached(signal);
                         synchronized(this){previous=backgroundRefresh&&current(ticket,signal)?cache:null;}
+                        if(previous==null&&partial.size()==0)return;
                         if(previous!=null){
-                            long last=partial.idAt(partial.size()-1);
-                            synchronized(previous){signal.throwIfCanceled();result=PrimitiveLocationSet.mergedSnapshot(partial,previous,last==Long.MAX_VALUE?last:last+1);}
-                            partial.close();
-                        }
+                            synchronized(previous){signal.throwIfCanceled();result=PrimitiveLocationSet.mergedSnapshot(partial,previous,ids,processedCount,signal);}
+                        }else result=PrimitiveLocationSet.mergedSnapshot(partial,null,ids,processedCount,signal);
                         publishSnapshot(ticket,signal,ids,result);
-                    }catch(RuntimeException failure){result.close();if(result!=partial)partial.close();throw failure;}
+                    }catch(RuntimeException failure){if(result!=null)result.close();throw failure;}
                 });
                 if(cached!=null){
-                    if(!backend.scopeUnchanged(ids,signal))throw new MediaScopeChangedException();
                     device.verifyCached(signal);
                     if(publishSnapshot(ticket,signal,ids,cached))cached=null;
                 }
@@ -687,9 +710,8 @@ public final class MapDataRepository implements AutoCloseable {
                 if(device!=null && end<ids.length && (lastPublished==0 || now-lastPublished>=5000)
                         && (candidate.size()>0 || hasSnapshot(ticket,signal))) {
                     indexStage="核对授权范围";
-                    if(!backend.scopeUnchanged(ids,signal))throw new MediaScopeChangedException();
                     device.verifyCached(signal);
-                    PrimitiveLocationSet snapshot=makeProgressSnapshot(ticket,signal,candidate,ids[end]);
+                    PrimitiveLocationSet snapshot=makeProgressSnapshot(ticket,signal,candidate,ids,end);
                     if(snapshot!=null)publishSnapshot(ticket,signal,ids,snapshot);
                     lastPublished=android.os.SystemClock.elapsedRealtime();
                 }
@@ -716,19 +738,24 @@ public final class MapDataRepository implements AutoCloseable {
         }
     }
     private synchronized boolean hasSnapshot(long ticket,CancellationSignal signal){return current(ticket,signal)&&cache!=null;}
-    private PrimitiveLocationSet makeProgressSnapshot(long ticket,CancellationSignal signal,PrimitiveLocationSet candidate,long nextId){
+    private PrimitiveLocationSet makeProgressSnapshot(long ticket,CancellationSignal signal,PrimitiveLocationSet candidate,long[] ids,int processedCount){
         PrimitiveLocationSet previous;
         synchronized(this){if(!current(ticket,signal))return null;previous=cache;}
-        if(previous==null)return PrimitiveLocationSet.mergedSnapshot(candidate,null,nextId);
-        synchronized(previous){signal.throwIfCanceled();return PrimitiveLocationSet.mergedSnapshot(candidate,previous,nextId);}
+        if(previous==null)return PrimitiveLocationSet.mergedSnapshot(candidate,null,ids,processedCount,signal);
+        synchronized(previous){signal.throwIfCanceled();return PrimitiveLocationSet.mergedSnapshot(candidate,previous,ids,processedCount,signal);}
     }
     /** Takes ownership only when accepted; a rejected snapshot is closed here. */
     private boolean publishSnapshot(long ticket,CancellationSignal signal,long[] ids,PrimitiveLocationSet snapshot){
         int photos=0,videos=0;
-        for(int i=0;i<snapshot.size();i++){
-            if((i&1023)==0)signal.throwIfCanceled();
-            if(MediaIdentity.isVideo(snapshot.idAt(i)))videos++;else photos++;
-        }
+        int visibleAt=0;
+        try{
+            for(int i=0;i<snapshot.size();i++){
+                if((i&1023)==0)signal.throwIfCanceled();
+                long id=snapshot.idAt(i);while(visibleAt<ids.length&&ids[visibleAt]<id)visibleAt++;
+                if(visibleAt==ids.length||ids[visibleAt]!=id)throw new IllegalStateException("location outside visible scope");
+                if(MediaIdentity.isVideo(id))videos++;else photos++;
+            }
+        }catch(RuntimeException failure){snapshot.close();throw failure;}
         PrimitiveLocationSet previous=null;CancellationSignal previousQuery=null;boolean accepted=false;
         synchronized(this){if(current(ticket,signal)){
             previous=cache;previousQuery=querySignal;querySignal=null;queryEpoch++;
@@ -822,7 +849,7 @@ public final class MapDataRepository implements AutoCloseable {
         void beginIndex(long[] ids,CancellationSignal signal){if(index!=null)index.begin(ids,signal);}
         PrimitiveLocationSet loadStartupCache(CancellationSignal signal){return index==null?null:index.loadStartupCache(includePhotos(),includeVideos(),signal);}
         PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal){return index==null?null:index.loadCached(ids,signal);}
-        PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,Callback<PrimitiveLocationSet> partial){return index==null?null:index.loadCachedProgress(ids,signal,partial);}
+        PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,CacheProgress partial){return index==null?null:index.loadCachedProgress(ids,signal,partial);}
         void verifyCached(CancellationSignal signal){if(index!=null)index.verifyCached(signal);}
         boolean canResumeInterrupted(CancellationSignal signal){return index!=null&&index.canResumeInterrupted(signal);}
         void finishIndex(CancellationSignal signal){if(index!=null)index.finish(includePhotos(),includeVideos()&&videoEnumerated,signal);}

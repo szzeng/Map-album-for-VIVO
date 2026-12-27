@@ -24,9 +24,9 @@ public final class RepositoryLifecycleTest {
  }
  public static void main(String[] args)throws Exception {
   Backend backend=new Backend();MapDataRepository r=MapDataRepository.forSyntheticFixture(backend);r.foreground();waitState(r,MapDataRepository.State.READY);check(backend.reads==1);long originalScope=r.scopeToken();check(originalScope>=0);
-  CountDownLatch first=new CountDownLatch(1);r.query(22,24,112,114,w->{check(w.size()==2);MediaStoreLookup.Metadata[] metadata=r.metadataBatchNow(new long[]{w.pointAt(0).id,w.pointAt(1).id});check(metadata!=null&&metadata.length==2&&metadata[0].id==1&&metadata[1].id==2);first.countDown();});check(first.await(4,TimeUnit.SECONDS));
+  final MapDataRepository.Window[] firstWindow=new MapDataRepository.Window[1];CountDownLatch first=new CountDownLatch(1);r.query(22,24,112,114,w->{firstWindow[0]=w;check(w.size()==2);long[] ids=new long[2],versions=new long[2];double[] lat=new double[2],lon=new double[2];check(w.copyPoints(0,2,ids,versions,lat,lon));check(ids[0]==1&&ids[1]==2&&lat[0]==23&&lon[1]==113);MediaStoreLookup.Metadata[] metadata=r.metadataBatchNow(new long[]{w.pointAt(0).id,w.pointAt(1).id});check(metadata!=null&&metadata.length==2&&metadata[0].id==1&&metadata[1].id==2);first.countDown();});check(first.await(4,TimeUnit.SECONDS));
   CountDownLatch selected=new CountDownLatch(1);final boolean[] selectedOk={false};check(r.metadataForViewport(new long[]{1,2},values->{selectedOk[0]=values!=null&&values.length==2&&values[0].id==1&&values[1].id==2;selected.countDown();}));check(selected.await(4,TimeUnit.SECONDS)&&selectedOk[0]);
-  int enumerations=backend.visibleReads;r.suspend();backend.ids=new long[]{1};r.resumeWithoutScopeCheck(v->check(v==MapDataRepository.State.READY));check(backend.visibleReads==enumerations&&r.scopeToken()==originalScope&&r.validCount()==2);backend.ids=new long[]{1,2};
+  int enumerations=backend.visibleReads;r.suspend();check(!firstWindow[0].copyPoints(0,1,new long[1],new long[1],new double[1],new double[1]));backend.ids=new long[]{1};r.resumeWithoutScopeCheck(v->check(v==MapDataRepository.State.READY));check(backend.visibleReads==enumerations&&r.scopeToken()==originalScope&&r.validCount()==2);backend.ids=new long[]{1,2};
   r.suspend();check(r.scopeToken()==-1);CountDownLatch resumed=new CountDownLatch(1);r.resumeChecked(v->resumed.countDown());check(resumed.await(4,TimeUnit.SECONDS));waitState(r,MapDataRepository.State.READY);check(backend.reads==1&&r.scopeToken()==originalScope);
   r.suspend();backend.holdVerification=true;CountDownLatch stale=new CountDownLatch(1);r.resumeChecked(v->stale.countDown());check(backend.verificationEntered.await(4,TimeUnit.SECONDS));r.suspend();backend.holdVerification=false;CountDownLatch again=new CountDownLatch(1);r.resumeChecked(v->again.countDown());backend.verificationRelease.countDown();check(again.await(4,TimeUnit.SECONDS));check(stale.getCount()==1&&backend.reads==1&&r.scopeToken()==originalScope);
   for(int i=0;i<3;i++){r.suspend();CountDownLatch cycle=new CountDownLatch(1);r.resumeChecked(v->cycle.countDown());check(cycle.await(4,TimeUnit.SECONDS));check(r.scopeToken()==originalScope&&backend.reads==1);}
@@ -68,6 +68,20 @@ public final class RepositoryLifecycleTest {
   PrimitiveLocationSet merged=PrimitiveLocationSet.mergedSnapshot(processedPoints,cachedPoints,3);
   check(merged.size()==2&&merged.idAt(0)==1&&merged.latitudeAt(0)==11&&merged.idAt(1)==3);
   merged.close();processedPoints.close();cachedPoints.close();
+  long video=io.github.szzeng.mapalbum.MediaIdentity.video(1);
+  PrimitiveLocationSet oldMixed=new PrimitiveLocationSet(6);for(long id:new long[]{1,2,3,4,5,video})oldMixed.add(id,10,10);oldMixed.seal();
+  PrimitiveLocationSet verified=new PrimitiveLocationSet(1);verified.add(1,20,20);verified.seal();
+  long[] authorized={1,2,3,5,video};
+  PrimitiveLocationSet safe=PrimitiveLocationSet.mergedSnapshot(verified,oldMixed,authorized,2,new CancellationSignal());
+  check(safe.size()==4&&safe.idAt(0)==1&&safe.latitudeAt(0)==20&&safe.idAt(1)==3&&safe.idAt(2)==5&&safe.idAt(3)==video);
+  safe.close();verified.close();oldMixed.close();
+  PrimitiveLocationSet sparse=new PrimitiveLocationSet(1_000_000);
+  java.lang.reflect.Field capacityField=PrimitiveLocationSet.class.getDeclaredField("ids");capacityField.setAccessible(true);
+  check(((long[])capacityField.get(sparse)).length<=256);
+  for(int i=0;i<10000;i++)sparse.add(i,23,113);
+  sparse.seal();check(sparse.size()==10000&&sparse.idAt(9999)==9999);
+  try{sparse.add(10000,23,113);throw new AssertionError();}catch(IllegalStateException expected){}
+  sparse.close();check(capacityField.get(sparse)==null);
   System.out.println("RepositoryLifecycleTest: passed");
  }
  private static void checkMissingTimelineItemIsSkipped()throws Exception{

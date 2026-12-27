@@ -7,7 +7,7 @@
 ## 工程信息
 
 - applicationId / namespace：`io.github.szzeng.mapalbum`
-- 当前版本：`0.4.14`（versionCode `19`），Release APK 仅支持 ARM64
+- 当前版本：`0.4.15`（versionCode `20`），Release APK 仅支持 ARM64
 - minSdk：29（Android 10）
 - compileSdk：34
 - JDK：17

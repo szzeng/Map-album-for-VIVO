@@ -24,12 +24,28 @@ final class LocationIndexStore implements AutoCloseable {
     }
     /** Batch data and its progress checkpoint commit together. */
     void saveBatch(List<ContentValues> rows, ContentValues scanState, ContentValues providerHealth,CancellationSignal signal) {
+        saveBatch(rows,new long[0],0,scanState,providerHealth,signal);
+    }
+    void saveBatch(List<ContentValues> rows,long[] unchanged,long run,ContentValues scanState,ContentValues providerHealth,CancellationSignal signal) {
+        if(unchanged==null||(unchanged.length>0&&run<=0))throw new IllegalArgumentException();
         SQLiteDatabase db = helper.getWritableDatabase();
         db.beginTransaction();
         try {
             for (ContentValues row : rows) {
                 signal.throwIfCanceled();
-                db.replaceOrThrow("media_location", null, row);
+                String[] key={row.getAsString("volume_name"),row.getAsString("media_type"),row.getAsString("media_id")};
+                if(db.update("media_location",row,"volume_name=? AND media_type=? AND media_id=?",key)==0)
+                    db.insertOrThrow("media_location",null,row);
+            }
+            for(int from=0;from<unchanged.length;){
+                signal.throwIfCanceled();boolean video=MediaIdentity.isVideo(unchanged[from]);
+                int to=from+1;while(to<unchanged.length&&to-from<400&&MediaIdentity.isVideo(unchanged[to])==video)to++;
+                StringBuilder where=new StringBuilder("volume_name=? AND media_type=? AND media_id IN (");
+                String[] args=new String[to-from+2];args[0]=MediaStore.VOLUME_EXTERNAL_PRIMARY;args[1]=video?"2":"1";
+                for(int i=from;i<to;i++){if(i>from)where.append(',');where.append('?');args[i-from+2]=Long.toString(MediaIdentity.id(unchanged[i]));}
+                where.append(')');ContentValues seen=new ContentValues();seen.put("last_seen_run",run);
+                if(db.update("media_location",seen,where.toString(),args)!=to-from)throw new IllegalStateException("missing unchanged media");
+                from=to;
             }
             if(scanState!=null)db.replaceOrThrow("scan_state",null,scanState);
             if(providerHealth!=null && db.update("sync_state",providerHealth,"volume_name=?",new String[]{MediaStore.VOLUME_EXTERNAL_PRIMARY})!=1)

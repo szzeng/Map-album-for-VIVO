@@ -65,6 +65,20 @@ public class LocationIndexStoreTest {
         try {store.saveBatch(Arrays.asList(row(1,5,1,20)),signal);fail();}catch(android.os.OperationCanceledException expected){}
         assertEquals(0,count(1,5));
     }
+    @Test public void unchangedBatchIsAtomicAndKeepsPhotoVideoIdentitiesSeparate(){
+        CancellationSignal signal=new CancellationSignal();
+        store.saveBatch(Arrays.asList(row(1,1,1,20),row(2,1,1,30)),signal);
+        long photo=io.github.szzeng.mapalbum.MediaIdentity.photo(1),video=io.github.szzeng.mapalbum.MediaIdentity.video(1);
+        try{store.saveBatch(Arrays.asList(row(1,3,2,40)),new long[]{photo,io.github.szzeng.mapalbum.MediaIdentity.photo(99),video},2,null,null,signal);fail();}
+        catch(IllegalStateException expected){}
+        assertEquals(0,count(1,3));
+        try(Cursor c=store.find("external_primary",1,1)){assertTrue(c.moveToFirst());assertEquals(1,c.getLong(c.getColumnIndexOrThrow("last_seen_run")));}
+        store.saveBatch(java.util.Collections.emptyList(),new long[]{photo,video},2,null,null,signal);
+        for(int type:new int[]{1,2})try(Cursor c=store.find("external_primary",type,1)){
+            assertTrue(c.moveToFirst());assertEquals(2,c.getLong(c.getColumnIndexOrThrow("last_seen_run")));
+            assertEquals(type==1?20:30,c.getDouble(c.getColumnIndexOrThrow("latitude")),0);
+        }
+    }
     @Test public void clearRecoversFromUnsupportedDatabaseVersion() {
         store.close();
         SQLiteDatabase raw=context.openOrCreateDatabase("location-index.db",0,null);

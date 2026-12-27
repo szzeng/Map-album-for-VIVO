@@ -865,24 +865,29 @@ public class MainActivity extends Activity {
             }
             ViewportData data=new ViewportData(requestedBounds,window.size());
             int prior=0;
-            for(int i=0;i<data.ids.length;i++){
+            long[] idsBatch=new long[256],versionsBatch=new long[256];
+            double[] latBatch=new double[256],lonBatch=new double[256];
+            for(int from=0;from<data.ids.length;from+=idsBatch.length){
                 if(ticket!=viewportGeneration)return;
-                MapDataRepository.Point point=window.pointAt(i);
-                if(point==null)return;
-                data.ids[i]=point.id;
-                data.versions[i]=point.mediaVersion;
-                // Both windows keep media IDs in ascending order. Reuse coordinates in their overlap.
-                if(previous!=null){
-                    while(prior<previous.ids.length&&previous.ids[prior]<point.id)prior++;
-                    if(prior<previous.ids.length&&previous.ids[prior]==point.id){
-                        data.positions[i]=previous.positions[prior];
-                        continue;
+                int length=Math.min(idsBatch.length,data.ids.length-from);
+                if(!window.copyPoints(from,length,idsBatch,versionsBatch,latBatch,lonBatch))return;
+                for(int at=0;at<length;at++){
+                    int i=from+at;long id=idsBatch[at];
+                    data.ids[i]=id;
+                    data.versions[i]=versionsBatch[at];
+                    // Both windows keep media IDs in ascending order. Reuse coordinates in their overlap.
+                    if(previous!=null){
+                        while(prior<previous.ids.length&&previous.ids[prior]<id)prior++;
+                        if(prior<previous.ids.length&&previous.ids[prior]==id){
+                            data.positions[i]=previous.positions[prior];
+                            continue;
+                        }
                     }
-                }
-                try{data.positions[i]=CoordinateAdapter.adapt(point.latitude,point.longitude);}
-                catch(RuntimeException failure){
-                    handler.post(()->showViewportFailure(ticket));
-                    return;
+                    try{data.positions[i]=CoordinateAdapter.adapt(latBatch[at],lonBatch[at]);}
+                    catch(RuntimeException failure){
+                        handler.post(()->showViewportFailure(ticket));
+                        return;
+                    }
                 }
             }
             handler.post(()->{

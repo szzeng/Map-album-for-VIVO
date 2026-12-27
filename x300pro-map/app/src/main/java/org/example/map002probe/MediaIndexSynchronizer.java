@@ -163,7 +163,7 @@ final class MediaIndexSynchronizer implements MapDataRepository.IndexBackend {
     public PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal) {
         return loadCachedProgress(ids,signal,null);
     }
-    public PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,MapDataRepository.Callback<PrimitiveLocationSet> partial) {
+    public PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,MapDataRepository.CacheProgress partial) {
         PrimitiveLocationSet cached=new PrimitiveLocationSet(ids.length);
         try {
             boolean imagesPresent=false,videosPresent=false;
@@ -180,28 +180,31 @@ final class MediaIndexSynchronizer implements MapDataRepository.IndexBackend {
                     candidates[count++]=ids[i];
                 }
                 progress="正在核对已有位置 "+to+" / "+ids.length;
-                if(count==0)continue;
-                candidates=Arrays.copyOf(candidates,count);
-                Item[] current=readMedia(candidates,0,count,stored,signal);
-                for(Item item:current) {
-                    readPrevious(item,stored.get(item.key));
-                    if(item.old==null || !item.unchanged || item.old.status!=LocationIndexStore.HAS_GPS)continue;
-                    if(MediaIdentity.isVideo(item.key))videosPresent=true;else imagesPresent=true;
-                    cached.add(item.key,item.old.latitude,item.old.longitude,item.modified);
+                if(count>0){
+                    candidates=Arrays.copyOf(candidates,count);
+                    Item[] current=readMedia(candidates,0,count,stored,signal);
+                    for(Item item:current) {
+                        readPrevious(item,stored.get(item.key));
+                        if(item.old==null || !item.unchanged || item.old.status!=LocationIndexStore.HAS_GPS)continue;
+                        if(MediaIdentity.isVideo(item.key))videosPresent=true;else imagesPresent=true;
+                        cached.add(item.key,item.old.latitude,item.old.longitude,item.modified);
+                    }
                 }
                 long now=android.os.SystemClock.elapsedRealtime();
-                if(partial!=null && to<ids.length && cached.size()>publishedCount
-                        && (publishedCount==0 || now-lastPublished>=1000)) {
+                if(partial!=null && to<ids.length && (publishedCount==0 || now-lastPublished>=1500)) {
                     verifyCached(signal);
-                    partial.complete(PrimitiveLocationSet.mergedSnapshot(cached,null,0));
-                    publishedCount=cached.size();lastPublished=now;
+                    partial.complete(cached,to);
+                    publishedCount=to;lastPublished=now;
                 }
             }
             signal.throwIfCanceled();
             if((imagesPresent&&!hasReadPermission(false))||(videosPresent&&!hasReadPermission(true)))
                 throw new SecurityException("media permission changed");
             verifyCached(signal);
-            if(cached.size()==0){cached.close();return null;}
+            if(cached.size()==0){
+                if(partial!=null){partial.complete(cached,ids.length);cached.close();return null;}
+                cached.close();return null;
+            }
             cached.seal();return cached;
         } catch(RuntimeException failure){cached.close();throw failure;}
     }
@@ -215,6 +218,8 @@ final class MediaIndexSynchronizer implements MapDataRepository.IndexBackend {
         // Keep this run's starting watermark; newer changes are picked up next run.
         if(!version.equals(MediaStore.getVersion(context)))
             throw new MapDataRepository.MediaScopeChangedException("系统媒体库版本发生变化");
+        if(Build.VERSION.SDK_INT>=30 && MediaStore.getGeneration(context,VOLUME)<generation)
+            throw new MapDataRepository.MediaScopeChangedException("系统媒体库代数发生回退");
     }
     public boolean canResumeInterrupted(CancellationSignal signal) {
         verifyCached(signal);
@@ -244,6 +249,7 @@ final class MediaIndexSynchronizer implements MapDataRepository.IndexBackend {
         readProvider(items,photos,false,signal);
         readProvider(items,videos,true,signal);
         ArrayList<ContentValues> rows=new ArrayList<>(items.length);
+        long[] unchanged=new long[items.length];int unchangedCount=0;
         for(Item item:items) {
             signal.throwIfCanceled();
             if(item.result==null)throw new IllegalStateException("missing location result");
@@ -263,13 +269,13 @@ final class MediaIndexSynchronizer implements MapDataRepository.IndexBackend {
                 else photoOther++;
             }
             completed++;
-            rows.add(values(item));
+            if(item.process)rows.add(values(item));else unchanged[unchangedCount++]=item.key;
         }
         ContentValues health=new ContentValues();
         health.put("photo_provider_state",router.retryAfter(false)>0?1:0);
         health.put("video_provider_state",router.retryAfter(true)>0?1:0);
         health.put("photo_retry_ms",router.retryAfter(false));health.put("video_retry_ms",router.retryAfter(true));
-        store.saveBatch(rows,scanState(),health,signal);
+        store.saveBatch(rows,Arrays.copyOf(unchanged,unchangedCount),run,scanState(),health,signal);
         progress="正在检查位置索引 "+completed+" / "+(imageCount+videoCount);
         photoSummary="已授权照片："+imageCount+" 张\n有有效位置："+photoGps+" 张\n明确无 GPS："+photoNoGps+" 张\n待授权、无效或读取失败："+photoOther+" 张";
     }
@@ -280,12 +286,24 @@ final class MediaIndexSynchronizer implements MapDataRepository.IndexBackend {
         Long videoCheckpoint=Build.VERSION.SDK_INT>=30?previousVideoGeneration:null;
         readMediaType(ids,from,split,result,from,false,signal,photoCheckpoint);
         readMediaType(ids,split,to,result,from,true,signal,videoCheckpoint);
+        long[] missing=new long[to-from];int missingCount=0;
         for(int i=from;i<to;i++)if(result[i-from]==null
                 && (MediaIdentity.isVideo(ids[i])?videoCheckpoint:photoCheckpoint)!=null) {
             signal.throwIfCanceled();
             result[i-from]=copyMetadata(stored.get(ids[i]));
             // Newly granted media can predate the last generation checkpoint.
-            if(result[i-from]==null)readMediaType(ids,i,i+1,result,from,MediaIdentity.isVideo(ids[i]),signal,null);
+            if(result[i-from]==null)missing[missingCount++]=ids[i];
+        }
+        if(missingCount>0){
+            missing=Arrays.copyOf(missing,missingCount);Item[] extra=new Item[missingCount];
+            int videoStart=0;while(videoStart<missingCount&&!MediaIdentity.isVideo(missing[videoStart]))videoStart++;
+            readMediaType(missing,0,videoStart,extra,0,false,signal,null);
+            readMediaType(missing,videoStart,missingCount,extra,0,true,signal,null);
+            for(int i=0;i<missingCount;i++)if(extra[i]!=null){
+                int at=Arrays.binarySearch(ids,from,to,missing[i]);
+                if(at<from||result[at-from]!=null)throw new IllegalStateException("unexpected media identity");
+                result[at-from]=extra[i];
+            }
         }
         for(Item item:result)if(item==null)throw new MapDataRepository.MediaScopeChangedException("授权媒体集合发生变化");
         return result;

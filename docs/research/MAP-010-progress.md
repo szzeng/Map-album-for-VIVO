@@ -6,8 +6,8 @@
 - PrimaryPhotoSource 和 PrimaryVideoSource 保留 Provider 查询；视频仍要求媒体类型和路径匹配。逐条缺失或无效时只对该媒体降级；接口不可用时分别对照片和视频降级，恢复探测各自冷却。已验证的 Android GPS 不因 Provider 恢复时无 GPS 被覆盖。
 - ExifPhotoSource 通过只读原始 URI 和 ExifInterface 读取照片位置；VideoMetadataSource 用只读文件描述符与 MediaMetadataRetriever 读取容器位置，不解码媒体。Iso6709LocationParser 校验位置格式和范围。
 - MediaIndexSynchronizer 在 Repository 单工作线程上对当前可见集合分批核对。API 30+ 使用 MediaStore version 和照片、视频各自的 generation 检查点；API 29 对照 ID、大小、修改时间和 MIME。未变化项目复用数据库记录，完成每批即提交；中断后可复用已提交结果。结束前复核授权集合及 MediaStore 版本，generation 只推进到本轮开始时的水位。SQLite 从版本 1 迁移到版本 2 时保留索引和已完成的检查点。
-- MainActivity 在照片降级需要时申请 ACCESS_MEDIA_LOCATION，提供本地索引清除入口；私有数据库不参与备份。按用户要求，完整启动时同步一次，之后不再因普通图库变化自动启动新一轮同步；用户仍可手动刷新。返回前台时检查已有范围是否仍可访问，范围失效时停止展示并提示重新打开或手动刷新。
-- 移除十万条固定上限，继续使用原有 PrimitiveLocationSet、视野过滤和聚合流程。坐标适配器未改动：EXIF 和视频位置使用 GPS/WGS84 输入；Provider 沿用现有 WGS84 假设，其普遍适用性仍待验证。
+- MainActivity 在照片降级需要时申请 ACCESS_MEDIA_LOCATION，提供本地索引清除入口；私有数据库不参与备份。当前按用户要求，启动时先显示旧索引并在后台核对；前台收到普通图库变化通知时合并通知并触发自动更新，也可手动刷新。后台未接收的变化在启动时核对；用户接受核对前短暂存在的旧位置，细节见 [MAP-011 记录](MAP-011-progress.md)。
+- 移除十万条固定上限，继续使用原有 PrimitiveLocationSet、视野过滤和聚合流程；MAP-011 为单个 GPS 快照设置 200 万点的内存预算。坐标适配器未改动：EXIF 和视频位置使用 GPS/WGS84 输入；Provider 沿用现有 WGS84 假设，其普遍适用性仍待验证。
 
 ## 本机验证
 

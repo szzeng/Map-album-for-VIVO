@@ -53,6 +53,10 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & java -cp $out io.github.szzeng.mapalbum.GalleryReadGateTest
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($Performance) {
+    & javac -encoding UTF-8 -cp $out -d $out (Join-Path $PSScriptRoot 'bench/org/example/map002probe/WindowCopyBenchmark.java')
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & java -Xmx1g -cp $out org.example.map002probe.WindowCopyBenchmark
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & javac -encoding UTF-8 -d $out (Join-Path $project 'app/src/main/java/io/github/szzeng/mapalbum/ScreenClusters.java') (Join-Path $PSScriptRoot 'io/github/szzeng/mapalbum/ScreenClustersPerformanceTest.java')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & java -Xmx1g -cp $out io.github.szzeng.mapalbum.ScreenClustersPerformanceTest
