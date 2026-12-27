@@ -6,6 +6,12 @@
 
 项目使用百度地图 SDK，重点是地图上的照片与视频定位、聚合和浏览；媒体文件仍由手机系统图库管理。
 
+## 下载安装
+
+最新正式版：[下载图迹 for VIVO 0.4.15（ARM64 APK）](https://github.com/szzeng/Map-album-for-VIVO/releases/download/v0.4.15/Tuji-for-VIVO-v0.4.15.apk)。完整更新说明见 [GitHub Releases](https://github.com/szzeng/Map-album-for-VIVO/releases)。
+
+需要 Android 10 或更新版本的 vivo 手机；首次使用时按照应用提示完成隐私确认和图库授权。
+
 ## 项目特点
 
 - **复用现有图库数据**：优先读取 vivo 图库 Provider 已有的 GPS 信息，并通过 Android MediaStore 获取当前授权范围内的照片和视频索引。
@@ -29,7 +35,7 @@
 双数据源和视频地图尚待 X300 Pro 实机验收。照片和视频仅从当前授权的主卷只读处理；位置索引持久保存在应用私有空间，不参与备份，可通过菜单清除。图迹不上传照片、视频、GPS 或媒体索引。原生相册负责队列浏览；回退到图迹内置预览时，视频通过系统播放器打开。
 
 1. 只读取用户授予访问权限的照片和视频，并且当前仅支持 Android MediaStore 的主卷（Primary External Volume）。
-2. 先核对当前可见媒体 ID，优先读取 vivo 图库 Provider。视频 Provider 记录须满足类型为 3、MediaStore 与 Provider 路径一致且坐标有效；无法可靠匹配时尝试读取对应视频的容器位置元数据。照片需要降级时尝试读取 EXIF，按需申请照片位置元数据权限。
+2. 后台核对当前可见媒体 ID，优先读取 vivo 图库 Provider。视频 Provider 记录须满足类型为 3、MediaStore 与 Provider 路径一致且坐标有效；无法可靠匹配时尝试读取对应视频的容器位置元数据。照片需要降级时尝试读取 EXIF，按需申请照片位置元数据权限。
 3. 应用在私有 SQLite 中保存坐标、来源和媒体指纹，不保存绝对路径或原始元数据。每批写入后提交；启动时先显示上次保存的位置，同时在后台对照当前授权的照片和视频及媒体变化，分批更新地图。运行期间收到系统媒体变化通知后会合并连续通知并在前台增量核对；没有收到通知的变化在下次启动或手动刷新时核对。核对期间可能暂时显示已删除、已修改或不再获得部分授权的媒体的旧位置；已不可访问的照片无法打开。
 4. 地图展示所需的照片与视频详细信息按当前视野和用户操作读取；位置索引按授权集合对账。缩略图使用系统接口和有上限的内存缓存，不建立持久化缩略图库。
 5. 应用不实现媒体内容、媒体 ID 或 GPS 列表的批量上传，也不后台持续定位、不保存位置历史。百度地图、地点搜索和定位 SDK 需要联网提供服务；第三方 SDK 的数据处理以[百度隐私政策](https://lbsyun.baidu.com/docs/pcsa?title=compliance/openprivacy)及实际账号配置为准。
@@ -65,7 +71,7 @@ Android 应用工程位于 **x300pro-map/**。仓库当前未提交 Gradle Wrapp
 
 1. 登录百度账号，按照[百度地图开放平台使用准备](https://lbsyun.baidu.com/docs/guide?title=android-guide%2Fprepare)完成开发者注册和认证。
 2. 打开[百度地图控制台](https://lbsyun.baidu.com/apiconsole/key)，在“我的应用”中选择“创建应用”，应用类型选择 **Android SDK**，并启用需要的地图、定位和地点搜索服务。
-3. 填写应用包名 `io.github.szzeng.mapalbum` 和安装包的签名证书 SHA-1。GitHub 发布的 **0.4.1 Release APK** 签名 SHA-1 为 `20:F5:A0:1B:2E:4C:CB:CE:49:0D:6B:1E:24:5A:65:F0:26:F6:86:0D`。自行编译、Debug 包或其他签名的 APK 请使用各自的包名和签名；可用 Android SDK 的 `apksigner verify --print-certs 路径/应用.apk` 查看证书 SHA-1。
+3. 填写应用包名 `io.github.szzeng.mapalbum` 和安装包的签名证书 SHA-1。GitHub 发布的 **0.4.15 Release APK** 签名 SHA-1 为 `20:F5:A0:1B:2E:4C:CB:CE:49:0D:6B:1E:24:5A:65:F0:26:F6:86:0D`。自行编译、Debug 包或其他签名的 APK 请使用各自的包名和签名；可用 Android SDK 的 `apksigner verify --print-certs 路径/应用.apk` 查看证书 SHA-1。
 4. 提交后复制生成的 AK，在图迹右上角菜单选择“百度地图 AK”，粘贴并保存。也可以在该页面点击“如何获取百度地图 AK？”打开[百度官方申请教程](https://lbsyun.baidu.com/docs/guide?title=android-guide%2Fcreate-project%2Fak)。
 
 百度会校验包名与签名，只有两者与安装包一致，AK 才能正常鉴权。使用服务前请查看百度开放平台的服务条款和计费说明。
@@ -107,6 +113,7 @@ powershell -File tests/run-search-tests.ps1
 - [MAP-001：vivo 图库数据调研](docs/research/MAP-001-final-report.md)
 - [MAP-002：图库 GPS 复用验证](docs/research/MAP-002-final-report.md)
 - [MAP-010：双数据源与本地索引实施及待测项](docs/research/MAP-010-progress.md)
+- [MAP-011：图库索引一致性与性能验证](docs/research/MAP-011-progress.md)
 - [MAP-003B：百度地图接入记录](docs/research/MAP-003B-baidu-progress.md)
 - [MAP-004.1：数据层实现与限制](docs/research/MAP-004.1-implementation.md)
 - [MAP-004：实机测试记录](docs/research/MAP-004-device-test.md)

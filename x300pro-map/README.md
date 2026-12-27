@@ -8,6 +8,7 @@
 
 - applicationId / namespace：`io.github.szzeng.mapalbum`
 - 当前版本：`0.4.15`（versionCode `20`），Release APK 仅支持 ARM64
+- 正式安装包与更新说明：[GitHub Releases](https://github.com/szzeng/Map-album-for-VIVO/releases)
 - minSdk：29（Android 10）
 - compileSdk：34
 - JDK：17
