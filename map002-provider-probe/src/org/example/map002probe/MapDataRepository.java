@@ -25,6 +25,7 @@ public final class MapDataRepository implements AutoCloseable {
     public interface IndexBackend {
         void begin(long[] ids,CancellationSignal signal);
         PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal);
+        default PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,Callback<PrimitiveLocationSet> partial){return loadCached(ids,signal);}
         void verifyCached(CancellationSignal signal);
         boolean canResumeInterrupted(CancellationSignal signal);
         void appendBatch(long[] ids,int from,int to,PrimitiveLocationSet output,CancellationSignal signal);
@@ -121,6 +122,8 @@ public final class MapDataRepository implements AutoCloseable {
     private long loadStarted;
     private boolean indexing;
     private boolean interruptedIndex;
+    private boolean backgroundRefresh,indexRefreshFailed;
+    private boolean mediaChangeNotice,mediaChangeNotified,indexDeferred;
     private long indexingTicket;
     private long snapshotRevision;
     private String retryNotice,indexFailure;
@@ -191,6 +194,9 @@ public final class MapDataRepository implements AutoCloseable {
         return mode==0?validPhotos:mode==2?validVideos:validCount;
     }
     public synchronized boolean indexing(){return indexing;}
+    public synchronized boolean indexRefreshFailed(){return indexRefreshFailed;}
+    public synchronized boolean indexDeferred(){return indexDeferred;}
+    public synchronized boolean consumeMediaChangeNotice(){boolean result=mediaChangeNotice;mediaChangeNotice=false;return result;}
     public synchronized boolean needsReconciliation(){return backend instanceof DeviceBackend&&((DeviceBackend)backend).needsReconciliation();}
     public synchronized long snapshotRevision(){return snapshotRevision;}
     public synchronized String indexFailureDetails(){return indexFailure;}
@@ -246,6 +252,7 @@ public final class MapDataRepository implements AutoCloseable {
             if(value==null || value.id!=id){if(!MediaIdentity.isVideo(id))failIfCurrent(ticket,signal);return null;}
             return current(ticket,signal)?value:null;
         } catch(android.os.OperationCanceledException canceled){return null;}
+          catch(MediaScopeChangedException missing){return null;}
           catch(RuntimeException failure){if(!MediaIdentity.isVideo(id))failIfCurrent(ticket,signal);return null;}
     }
     /** Called only inside a viewport callback; canceled when its viewport becomes stale. */
@@ -265,7 +272,7 @@ public final class MapDataRepository implements AutoCloseable {
             return currentQuery(ticket,signal,queryTicket,query)?result:null;
         } catch(android.os.OperationCanceledException canceled){return null;}
           catch(VideoReadException unavailable){return null;}
-          catch(MediaScopeChangedException missing){failIfCurrent(ticket,signal,queryTicket,query,State.SCOPE_CHANGED);return null;}
+          catch(MediaScopeChangedException missing){return null;}
           catch(SecurityException denied){failIfCurrent(ticket,signal,queryTicket,query,State.ACCESS_DENIED);return null;}
           catch(RuntimeException failure){failIfCurrent(ticket,signal,queryTicket,query,State.FAILED);return null;}
     }
@@ -321,7 +328,7 @@ public final class MapDataRepository implements AutoCloseable {
             }catch(VideoReadException unavailable){
                 // Keep the verified map available when video metadata cannot be read.
             }catch(MediaScopeChangedException missing){
-                if(!request.signal.isCanceled())failIfCurrent(ticket,scopeSignal,0,null,State.SCOPE_CHANGED);
+                // A removed item is refreshed on the next startup; keep the map usable.
             }catch(SecurityException denied){
                 if(!request.signal.isCanceled())failIfCurrent(ticket,scopeSignal,0,null,State.ACCESS_DENIED);
             }catch(RuntimeException failed){
@@ -341,8 +348,28 @@ public final class MapDataRepository implements AutoCloseable {
         }
     }
     /** Suspend display until current visible IDs have been checked. GPS is reused if unchanged. */
+    public void resumeWithoutScopeCheck(final Callback<State> callback){
+        synchronized(this){
+            if(state==State.CLOSED){callback.complete(state);return;}
+            if(state==State.READY&&cache!=null&&scope!=null){
+                foreground=true;querySignal=new CancellationSignal();queryEpoch++;
+                if(interruptedIndex){
+                    interruptedIndex=false;indexing=true;indexingTicket=epoch;
+                    final long ticket=epoch;final CancellationSignal signal=current;
+                    try{worker.execute(()->loadWork(ticket,signal));}
+                    catch(RejectedExecutionException busy){cancelAndRelease(State.FAILED);}
+                }
+                callback.complete(state);return;
+            }
+        }
+        resumeChecked(callback);
+    }
+    public synchronized boolean resumePreviewWithoutScopeCheck(long expectedScope){
+        if(epoch!=expectedScope||state!=State.READY||cache==null||scope==null)return false;
+        foreground=true;querySignal=new CancellationSignal();queryEpoch++;return true;
+    }
     public void resumeChecked(final Callback<State> callback) {
-        final long[] previousScope; final CancellationSignal signal; final long ticket;
+        final long[] previousScope; final PrimitiveLocationSet previousCache; final CancellationSignal signal; final long ticket;
         synchronized(this) {
             if (state==State.CLOSED) { callback.complete(state); return; }
             if (state==State.SCOPE_CHANGED) { callback.complete(state); return; }
@@ -355,36 +382,59 @@ public final class MapDataRepository implements AutoCloseable {
                 callback.complete(state());
                 return;
             }
-            previousScope=scope; signal=current; ticket=epoch; state=State.LOADING;
+            previousScope=scope; previousCache=cache; signal=current; ticket=epoch; state=State.LOADING;
             if(querySignal!=null)querySignal.cancel(); querySignal=null;queryEpoch++;
             worker.getQueue().clear();viewportWorker.getQueue().clear();mediaWorker.getQueue().clear();pendingQuery=null;
             try { mediaWorker.execute(()->{
-                boolean same=false;
-                try { same=backend.scopeStillAccessible(previousScope,signal); }
-                catch (RuntimeException ignored) { }
-                boolean resumablePartial=false;
-                if(same && backend instanceof DeviceBackend){
-                    try {resumablePartial=((DeviceBackend)backend).canResumeInterrupted(signal);}
-                    catch(RuntimeException ignored) { }
-                }
+                long[] visible=null,retained=null;PrimitiveLocationSet filtered=null;
+                boolean verified=false,changed=false;
+                try {
+                    visible=backend.visibleIds(CAPACITY,signal);
+                    if(visible==null)throw new IllegalStateException("visible scope unavailable");
+                    retained=intersection(previousScope,visible,signal);
+                    changed=!Arrays.equals(previousScope,visible);
+                    if(retained.length!=previousScope.length)
+                        synchronized(previousCache){filtered=PrimitiveLocationSet.retainedSnapshot(previousCache,retained,signal);}
+                    verified=backend.scopeUnchanged(visible,signal);
+                    if(verified && backend instanceof DeviceBackend && ((DeviceBackend)backend).index!=null)
+                        verified=((DeviceBackend)backend).canResumeInterrupted(signal);
+                } catch(RuntimeException ignored) {verified=false;}
+                PrimitiveLocationSet old=null;
                 synchronized(MapDataRepository.this) {
-                    if(!current(ticket,signal)) return;
-                    // SQLite-backed repositories also need metadata reconciliation: IDs alone
-                    // cannot detect an edited file with the same identity.
-                    if(same && (resumablePartial || !(backend instanceof DeviceBackend)
-                            || ((DeviceBackend)backend).index==null)) {
+                    if(!current(ticket,signal)){if(filtered!=null)filtered.close();return;}
+                    if(verified) {
+                        if(filtered!=null){
+                            old=cache;cache=filtered;filtered=null;scope=retained;epoch++;snapshotRevision++;
+                            validCount=cache.size();validPhotos=0;validVideos=0;
+                            for(int i=0;i<cache.size();i++)if(MediaIdentity.isVideo(cache.idAt(i)))validVideos++;else validPhotos++;
+                        }
+                        visibleCount=retained.length;
+                        if(backend instanceof DeviceBackend){int videos=0;for(long id:retained)if(MediaIdentity.isVideo(id))videos++;((DeviceBackend)backend).videoCount=videos;}
+                        if(changed&&!mediaChangeNotified){mediaChangeNotified=true;mediaChangeNotice=true;}
+                        if(changed&&interruptedIndex){interruptedIndex=false;indexing=false;indexDeferred=true;}
                         querySignal=new CancellationSignal();queryEpoch++;state=State.READY;
                         if(interruptedIndex) {
                             interruptedIndex=false;indexing=true;indexingTicket=ticket;
                             try {worker.execute(()->loadWork(ticket,signal));}
                             catch(RejectedExecutionException busy){cancelAndRelease(State.FAILED);callback.complete(state);return;}
                         }
-                        callback.complete(state);return;
+                    }else{
+                        if(filtered!=null)filtered.close();
+                        cancelAndRelease(State.SCOPE_CHANGED);
                     }
-                    cancelAndRelease(State.SCOPE_CHANGED);callback.complete(state());
                 }
+                if(old!=null)synchronized(old){old.close();}
+                callback.complete(state());
             }); } catch(RejectedExecutionException e) { cancelAndRelease(State.FAILED); callback.complete(state()); }
         }
+    }
+    private static long[] intersection(long[] previous,long[] visible,CancellationSignal signal){
+        long[] result=new long[Math.min(previous.length,visible.length)];int i=0,j=0,n=0;
+        while(i<previous.length&&j<visible.length){
+            if(((i+j)&1023)==0)signal.throwIfCanceled();
+            if(previous[i]<visible[j])i++;else if(previous[i]>visible[j])j++;else{result[n++]=previous[i++];j++;}
+        }
+        return Arrays.copyOf(result,n);
     }
     /** Preview must not show its snapshot until the exact scope is checked again. */
     public void verifyExistingScope(long expectedScope,final Callback<Boolean> callback) {
@@ -395,7 +445,8 @@ public final class MapDataRepository implements AutoCloseable {
             try {mediaWorker.execute(()->{
                 boolean same=false;try{same=backend.scopeStillAccessible(snapshot,signal);}catch(RuntimeException ignored){}
                 synchronized(MapDataRepository.this){if(!current(ticket,signal))return;if(same){querySignal=new CancellationSignal();queryEpoch++;state=State.READY;callback.complete(true);return;}
-                    cancelAndRelease(State.SCOPE_CHANGED);callback.complete(false);}
+                    // Keep the snapshot inaccessible until the map filters its scope on return.
+                    foreground=false;state=State.READY;if(querySignal!=null)querySignal.cancel();querySignal=null;queryEpoch++;callback.complete(false);}
             });} catch(RejectedExecutionException e){cancelAndRelease(State.FAILED);callback.complete(false);}
         }
     }
@@ -419,7 +470,7 @@ public final class MapDataRepository implements AutoCloseable {
                     }catch(RuntimeException unavailable){}
                     synchronized(MapDataRepository.this){
                         if(!current(expectedScope,signal))return;
-                        if(visible==null||visible.id!=id){cancelAndRelease(State.SCOPE_CHANGED);callback.complete(null);return;}
+                        if(visible==null||visible.id!=id){foreground=false;state=State.READY;if(querySignal!=null)querySignal.cancel();querySignal=null;queryEpoch++;callback.complete(null);return;}
                         // MainActivity rechecks the full scope on return before showing its map.
                         state=State.READY;
                         callback.complete(visible);
@@ -503,6 +554,15 @@ public final class MapDataRepository implements AutoCloseable {
     private synchronized boolean currentQuery(long expected,CancellationSignal signal,long expectedQuery,CancellationSignal query){
         return current(expected,signal) && queryEpoch==expectedQuery && querySignal==query && !query.isCanceled();
     }
+    /** Reconcile after a media notification while retaining the current map. */
+    public synchronized boolean refreshInBackground(){
+        if(!foreground||state!=State.READY||cache==null||current==null||indexing)return false;
+        final long ticket=epoch;final CancellationSignal signal=current;
+        backgroundRefresh=true;indexRefreshFailed=false;indexFailure=null;retryNotice=null;
+        indexing=true;indexingTicket=ticket;loadStarted=android.os.SystemClock.elapsedRealtime();
+        try{worker.execute(()->loadWork(ticket,signal));return true;}
+        catch(RejectedExecutionException busy){indexing=false;backgroundRefresh=false;return false;}
+    }
     /** Duplicate loads are coalesced. False means rejected or identity not verified. */
     boolean load() {
         final long ticket;final CancellationSignal signal,previous,previousQuery;final PrimitiveLocationSet old;
@@ -519,7 +579,7 @@ public final class MapDataRepository implements AutoCloseable {
                 epoch++;queryEpoch++;previous=current;previousQuery=querySignal;querySignal=null;
                 old=cache;cache=null;worker.getQueue().clear();viewportWorker.getQueue().clear();mediaWorker.getQueue().clear();pendingQuery=null;
                 ticket=epoch;signal=new CancellationSignal();current=signal;state=State.LOADING;loadStarted=android.os.SystemClock.elapsedRealtime();
-                indexing=true;indexingTicket=ticket;interruptedIndex=false;
+                indexing=true;indexingTicket=ticket;interruptedIndex=false;indexDeferred=false;mediaChangeNotice=false;mediaChangeNotified=false;backgroundRefresh=false;indexRefreshFailed=false;
             }
         }
         if(previous!=null)previous.cancel();if(previousQuery!=null)previousQuery.cancel();
@@ -552,6 +612,7 @@ public final class MapDataRepository implements AutoCloseable {
                                 :"阶段："+indexStage+" · 错误类型："+type;
                     }
                     if(attempt==2){
+                        synchronized(this){if(current(ticket,signal)&&backgroundRefresh&&cache!=null){indexRefreshFailed=true;return;}}
                         failIfCurrent(ticket,signal,0,null,failure instanceof MediaScopeChangedException?State.SCOPE_CHANGED:State.FAILED);
                         return;
                     }
@@ -560,7 +621,7 @@ public final class MapDataRepository implements AutoCloseable {
                 }
             }
         } catch(android.os.OperationCanceledException ignored) {
-        } finally {synchronized(this){if(indexingTicket==ticket&&(current==signal||current==null)){indexing=false;retryNotice=null;}}}
+        } finally {synchronized(this){if(indexingTicket==ticket&&(current==signal||current==null)){indexing=false;retryNotice=null;backgroundRefresh=false;}}}
     }
     private void loadAttempt(long ticket,CancellationSignal signal) {
         PrimitiveLocationSet candidate=null,cached=null;
@@ -576,7 +637,19 @@ public final class MapDataRepository implements AutoCloseable {
             if(device!=null){
                 indexStage="读取本地索引";
                 device.beginIndex(ids,signal);
-                cached=device.loadCached(ids,signal);
+                cached=device.loadCachedProgress(ids,signal,partial->{
+                    PrimitiveLocationSet result=partial,previous;
+                    try{
+                        device.verifyCached(signal);
+                        synchronized(this){previous=backgroundRefresh&&current(ticket,signal)?cache:null;}
+                        if(previous!=null){
+                            long last=partial.idAt(partial.size()-1);
+                            synchronized(previous){signal.throwIfCanceled();result=PrimitiveLocationSet.mergedSnapshot(partial,previous,last==Long.MAX_VALUE?last:last+1);}
+                            partial.close();
+                        }
+                        publishSnapshot(ticket,signal,ids,result);
+                    }catch(RuntimeException failure){result.close();if(result!=partial)partial.close();throw failure;}
+                });
                 if(cached!=null){
                     if(!backend.scopeUnchanged(ids,signal))throw new MediaScopeChangedException();
                     device.verifyCached(signal);
@@ -650,6 +723,7 @@ public final class MapDataRepository implements AutoCloseable {
         PrimitiveLocationSet previous;CancellationSignal previousQuery;
         synchronized(this){
             if(!current(ticket,signal))throw new android.os.OperationCanceledException();
+            if(backgroundRefresh&&cache!=null){retryNotice="图库暂时不可用，正在自动重试 "+attempt+"/2";return;}
             previous=cache;cache=null;scope=null;previousQuery=querySignal;querySignal=null;queryEpoch++;
             state=State.LOADING;retryNotice="图库暂时不可用，正在自动重试 "+attempt+"/2";snapshotRevision++;
         }
@@ -726,6 +800,7 @@ public final class MapDataRepository implements AutoCloseable {
         DeviceBackend(Context context){source=new PrimaryPhotoSource(context);video=new PrimaryVideoSource(context);media=new MediaStoreLookup(context);IndexFactory factory=indexFactory;index=factory==null?null:factory.create(context,source,video);}
         void beginIndex(long[] ids,CancellationSignal signal){if(index!=null)index.begin(ids,signal);}
         PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal){return index==null?null:index.loadCached(ids,signal);}
+        PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,Callback<PrimitiveLocationSet> partial){return index==null?null:index.loadCachedProgress(ids,signal,partial);}
         void verifyCached(CancellationSignal signal){if(index!=null)index.verifyCached(signal);}
         boolean canResumeInterrupted(CancellationSignal signal){return index!=null&&index.canResumeInterrupted(signal);}
         void finishIndex(CancellationSignal signal){if(index!=null)index.finish(includePhotos(),includeVideos()&&videoEnumerated,signal);}

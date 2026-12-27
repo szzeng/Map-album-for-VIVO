@@ -19,8 +19,8 @@ android {
         applicationId 'io.github.szzeng.mapalbum'
         minSdk 29
         targetSdk 34
-        versionCode 15
-        versionName '0.4.10'
+        versionCode 18
+        versionName '0.4.13'
         buildConfigField 'boolean', 'ALL_DEVICES_TEST', allDevicesTest.toString()
         buildConfigField 'String', 'BUILD_DATE', '"' + buildDate + '"'
         buildConfigField 'boolean', 'EMPTY_QUEUE_RESET', 'false'

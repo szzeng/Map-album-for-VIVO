@@ -26,9 +26,22 @@ final class PrimitiveLocationSet {
         ids[size]=id;lat[size]=latitude;lon[size]=longitude;versions[size]=version;size++;
     }
     void seal(){if(closed)throw new IllegalStateException("closed");sealed=true;}
+    /** Copy only points whose identities remain visible to the application. */
+    static PrimitiveLocationSet retainedSnapshot(PrimitiveLocationSet source,long[] visible,CancellationSignal signal){
+        if(source.closed||!source.sealed)throw new IllegalStateException("invalid cache");
+        PrimitiveLocationSet result=new PrimitiveLocationSet(Math.min(source.size,visible.length));
+        int at=0;
+        for(int i=0;i<source.size;i++){
+            if((i&1023)==0)signal.throwIfCanceled();
+            while(at<visible.length&&visible[at]<source.ids[i])at++;
+            if(at<visible.length&&visible[at]==source.ids[i])
+                result.add(source.ids[i],source.lat[i],source.lon[i],source.versions[i]);
+        }
+        result.seal();return result;
+    }
     /** Replace the processed prefix while retaining verified cached points after it. */
     static PrimitiveLocationSet mergedSnapshot(PrimitiveLocationSet processed,PrimitiveLocationSet cached,long nextId) {
-        if(processed==null||processed.closed||processed.sealed)throw new IllegalStateException("invalid source");
+        if(processed==null||processed.closed)throw new IllegalStateException("invalid source");
         int suffix=0,cachedSize=0;
         if(cached!=null) {
             if(cached.closed||!cached.sealed)throw new IllegalStateException("invalid cache");

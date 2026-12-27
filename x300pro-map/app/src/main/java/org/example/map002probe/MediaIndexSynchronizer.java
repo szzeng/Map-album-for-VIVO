@@ -128,9 +128,13 @@ final class MediaIndexSynchronizer implements MapDataRepository.IndexBackend {
     }
     /** Load only cached points whose current identity, fingerprint and permissions still match. */
     public PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal) {
+        return loadCachedProgress(ids,signal,null);
+    }
+    public PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,MapDataRepository.Callback<PrimitiveLocationSet> partial) {
         PrimitiveLocationSet cached=new PrimitiveLocationSet(ids.length);
         try {
             boolean imagesPresent=false,videosPresent=false;
+            long lastPublished=0;int publishedCount=0;
             for(int from=0;from<ids.length;from+=256) {
                 signal.throwIfCanceled();
                 int to=Math.min(ids.length,from+256);
@@ -151,6 +155,13 @@ final class MediaIndexSynchronizer implements MapDataRepository.IndexBackend {
                     if(item.old==null || !item.unchanged || item.old.status!=LocationIndexStore.HAS_GPS)continue;
                     if(MediaIdentity.isVideo(item.key))videosPresent=true;else imagesPresent=true;
                     cached.add(item.key,item.old.latitude,item.old.longitude,item.modified);
+                }
+                long now=android.os.SystemClock.elapsedRealtime();
+                if(partial!=null && to<ids.length && cached.size()>publishedCount
+                        && (publishedCount==0 || now-lastPublished>=1000)) {
+                    verifyCached(signal);
+                    partial.complete(PrimitiveLocationSet.mergedSnapshot(cached,null,0));
+                    publishedCount=cached.size();lastPublished=now;
                 }
             }
             signal.throwIfCanceled();

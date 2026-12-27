@@ -90,13 +90,29 @@ public class MainActivity extends Activity {
     private boolean indexWasRunning;
     private final Runnable hideIndexComplete=()->{if(indexStatus!=null && (experiment==null||!experiment.indexing()))indexStatus.setVisibility(View.GONE);};
     private TextView scopeCover;
-    private final Runnable showScopeMessage=()->{
-        if(active&&scopeCover!=null)scopeCover.setText("正在检查照片授权");
-    };
     private volatile long viewportGeneration;
     private int projectionRetries;
     private Runnable projectionTask;
     private final Runnable checkLoad=this::checkRepository;
+    private boolean mediaObserverRegistered,mediaSyncPending;
+    private final Runnable syncMediaChanges=()->{
+        if(!mediaSyncPending||!active||experiment==null)return;
+        if(experiment.indexing()){
+            handler.postDelayed(syncMediaChangesTask(),1000);
+        }else if(experiment.refreshInBackground()){
+            mediaSyncPending=false;
+            handler.removeCallbacks(checkLoad);handler.post(checkLoad);
+        }
+    };
+    private Runnable syncMediaChangesTask(){return syncMediaChanges;}
+    private final android.database.ContentObserver mediaObserver=new android.database.ContentObserver(handler){
+        @Override public void onChange(boolean selfChange){
+            if(experiment==null)return;
+            mediaSyncPending=true;
+            handler.removeCallbacks(syncMediaChanges);
+            if(active)handler.postDelayed(syncMediaChanges,800);
+        }
+    };
     private boolean mediaVolumeReceiverRegistered;
     private final android.content.BroadcastReceiver mediaVolumeReceiver=new android.content.BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
@@ -217,6 +233,11 @@ public class MainActivity extends Activity {
     private TextView label(String text,int size,int color){TextView t=new TextView(this);t.setText(text);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(base);Appearance.applyOverride(this,base);}
     @Override public void onCreate(Bundle state){super.onCreate(state);saved=state;darkMode=(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        getContentResolver().registerContentObserver(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,true,mediaObserver);
+        getContentResolver().registerContentObserver(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,true,mediaObserver);
+        getContentResolver().registerContentObserver(android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY),true,mediaObserver);
+        getContentResolver().registerContentObserver(android.provider.MediaStore.Video.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY),true,mediaObserver);
+        mediaObserverRegistered=true;
         TEXT=getColor(R.color.app_text);SECONDARY=getColor(R.color.app_secondary);ACCENT=getColor(R.color.app_accent);PLACEHOLDER=getColor(R.color.app_placeholder);SURFACE=getColor(R.color.app_surface);FLOATING=getColor(R.color.app_floating);MAP_BACKGROUND=getColor(R.color.app_map_background);MENU_ICON=getColor(R.color.app_menu_icon);
         retainedGallery=(PendingPhotoReturn)getLastNonConfigurationInstance();
         initialMediaChoice=!getPreferences(MODE_PRIVATE).contains("media_mode");
@@ -338,7 +359,7 @@ public class MainActivity extends Activity {
         p.getMenu().add("照片位置元数据权限").setOnMenuItemClickListener(i->{requestMediaLocationPermission();return true;});
         p.getMenu().add("照片 GPS 情况").setOnMenuItemClickListener(i->{showPhotoLocationSummary();return true;});
         p.getMenu().add("百度地图 AK").setOnMenuItemClickListener(i->{showBaiduAkSettings();return true;});
-        p.getMenu().add("隐私说明").setOnMenuItemClickListener(i->{new AlertDialog.Builder(this).setMessage("照片和视频仅在本机只读处理；位置索引保存在应用私有数据库中，可从菜单清除，不参与备份。图迹不上传照片、视频、GPS 或媒体索引。仅访问当前授权的主卷媒体，授权变化后重新核对。需要时可授权读取照片位置元数据。冷启动及点击定位后使用百度定位 SDK，可能读取 Wi-Fi 状态；不后台持续定位。跨境地区及海外坐标尚待验证。").setPositiveButton("知道了",null).show();return true;});
+        p.getMenu().add("隐私说明").setOnMenuItemClickListener(i->{new AlertDialog.Builder(this).setMessage("照片和视频仅在本机只读处理；位置索引保存在应用私有数据库中，可从菜单清除，不参与备份。图迹不上传照片、视频、GPS 或媒体索引。仅访问当前授权的主卷媒体，授权变化在下次启动或手动刷新时核对。需要时可授权读取照片位置元数据。冷启动及点击定位后使用百度定位 SDK，可能读取 Wi-Fi 状态；不后台持续定位。跨境地区及海外坐标尚待验证。").setPositiveButton("知道了",null).show();return true;});
         p.getMenu().add("关于图迹 for VIVO").setOnMenuItemClickListener(i->{showAbout();return true;});
         if(BuildConfig.PERSONAL_DEVICE_RELEASE){
             p.getMenu().add("启用图库地图").setOnMenuItemClickListener(i->{enableExperiment();return true;});
@@ -485,7 +506,7 @@ public class MainActivity extends Activity {
     private void enableExperiment(){
         if(!supportedGallery()){new AlertDialog.Builder(this).setMessage("图库地图目前仅向 vivo 手机开放，且需要符合当前构建的安全限制。").setPositiveButton("知道了",null).show();return;}
         new AlertDialog.Builder(this).setTitle("启用图库地图")
-            .setMessage(BuildConfig.ALL_DEVICES_TEST?"兼容性测试版尝试读取已授权主卷媒体的位置。位置索引保存在应用私有空间，可在菜单清除；其他手机的图库接口和媒体关联可能不兼容。":"图迹 for VIVO 专为 vivo 手机设计。\n\n读取已授权的照片和视频位置，在地图上展示；位置索引保存在应用私有空间，可在菜单清除。授权范围变化时会重新检查。\n\n新的双数据源索引尚待 X300 Pro 实机验证。")
+            .setMessage(BuildConfig.ALL_DEVICES_TEST?"兼容性测试版尝试读取已授权主卷媒体的位置。位置索引保存在应用私有空间，可在菜单清除；其他手机的图库接口和媒体关联可能不兼容。":"图迹 for VIVO 专为 vivo 手机设计。\n\n读取已授权的照片和视频位置，在地图上展示；位置索引保存在应用私有空间，可在菜单清除。授权范围变化在下次启动或手动刷新时检查。\n\n新的双数据源索引尚待 X300 Pro 实机验证。")
             .setNegativeButton("取消",null).setPositiveButton("确认启用",(d,w)->{
                 getPreferences(MODE_PRIVATE).edit().putBoolean(confirmationKey(),true).apply();
                 if(experiment==null){experiment=createGallery();experiment.setMediaMode(mediaMode);repositoryMediaMode=mediaMode;}
@@ -538,15 +559,19 @@ public class MainActivity extends Activity {
         if(mediaMode!=0&&!hasVideoAccess()){applyMediaMode(0);return;}
         scopeLabel=android.os.Build.VERSION.SDK_INT>=34 && checkSelfPermission("android.permission.READ_MEDIA_IMAGES")!=android.content.pm.PackageManager.PERMISSION_GRANTED?"部分照片":"完整照片";
         if(displayedScope>=0)showScopeCover();
-        showGalleryStatus("正在检查照片授权",null);
+        if(displayedScope<0)showGalleryStatus("正在检查照片授权",null);
         MapDataRepository repository=experiment;
         if(repository.state()==MapDataRepository.State.INACTIVE||repository.state()==MapDataRepository.State.IDLE)
             repository.setAuthorizedMedia(hasPhotoAccess(this),hasVideoAccess());
-        repository.resumeChecked(state->handler.post(()->{if(active&&experiment==repository)checkRepository();}));
+        repository.resumeWithoutScopeCheck(state->{
+            Runnable update=()->{if(active&&experiment==repository)checkRepository();};
+            if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())update.run();else handler.post(update);
+        });
         handler.removeCallbacks(checkLoad);handler.postDelayed(checkLoad,200);
     }
     private void reloadGallery(){
         rebuiltAfterMediaChange=false;
+        mediaSyncPending=false;handler.removeCallbacks(syncMediaChanges);
         experiment.stopAndClear();
         resumeExperiment();
     }
@@ -568,6 +593,8 @@ public class MainActivity extends Activity {
             }
             long token=experiment.scopeToken();
             if(token<0)return;
+            if(mediaSyncPending){handler.removeCallbacks(syncMediaChanges);handler.postDelayed(syncMediaChanges,800);}
+            if(experiment.consumeMediaChangeNotice())Toast.makeText(this,"图库有变化，下次启动时更新",Toast.LENGTH_LONG).show();
             boolean dataChanged=false;
             if(displayedScope!=token){clearData();displayedScope=token;displayedRevision=experiment.snapshotRevision();dataChanged=true;}
             else if(displayedRevision!=experiment.snapshotRevision() && !groupMode && !openingCluster){
@@ -593,9 +620,9 @@ public class MainActivity extends Activity {
                 locationPermissionPrompted=true;
                 handler.post(()->{if(active && experiment!=null && experiment.needsPhotoLocationPermission())requestMediaLocationPermission();});
             }
-            String progress=experiment.indexProgress();
-            showGalleryStatus(progress==null?"正在读取照片位置":progress,null);
-            if(scopeCover!=null)scopeCover.setText(progress==null?"正在读取照片位置":progress);
+            // Index progress has its own persistent label; avoid showing it twice.
+            if(experiment.indexing())showGalleryStatus(null,null);
+            else if(displayedScope<0)showGalleryStatus("正在检查照片授权",null);
             handler.postDelayed(checkLoad,300);
             return;
         }
@@ -623,7 +650,7 @@ public class MainActivity extends Activity {
         }else if(indexWasRunning){
             indexWasRunning=false;
             if(state==MapDataRepository.State.READY){
-                indexStatus.setText("位置索引已完成");indexStatus.setVisibility(View.VISIBLE);
+                indexStatus.setText(experiment.indexRefreshFailed()?"图库更新未完成，可稍后重试":experiment.indexDeferred()?"图库有变化，下次启动继续索引":"位置索引已完成");indexStatus.setVisibility(View.VISIBLE);
                 handler.removeCallbacks(hideIndexComplete);handler.postDelayed(hideIndexComplete,5000);
             }else indexStatus.setVisibility(View.GONE);
         }
@@ -1133,7 +1160,7 @@ public class MainActivity extends Activity {
     private Bitmap markerBitmap(Bitmap original,int count){int n=dp(48),border=dp(2);Bitmap out=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(out);Paint p=new Paint(3);p.setColor(SURFACE);c.drawRoundRect(0,0,n,n,dp(9),dp(9),p);p.setColor(PLACEHOLDER);c.drawRoundRect(border,border,n-border,n-border,dp(7),dp(7),p);if(original!=null){float scale=Math.max((float)(n-2*border)/original.getWidth(),(float)(n-2*border)/original.getHeight());Matrix m=new Matrix();m.setScale(scale,scale);m.postTranslate((n-original.getWidth()*scale)/2,(n-original.getHeight()*scale)/2);BitmapShader shader=new BitmapShader(original,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);shader.setLocalMatrix(m);p.setShader(shader);c.drawRoundRect(border,border,n-border,n-border,dp(7),dp(7),p);p.setShader(null);}if(count>1){String text=MarkerCount.format(count);p.setTextSize(dp(10));p.setTypeface(Typeface.DEFAULT_BOLD);float w=Math.max(dp(19),p.measureText(text)+dp(8));p.setColor(0xe6263a49);c.drawRoundRect(n-w-dp(1),n-dp(17),n-dp(1),n-dp(1),dp(8),dp(8),p);p.setColor(-1);p.setTextAlign(Paint.Align.CENTER);c.drawText(text,n-w/2-dp(1),n-dp(5),p);}return out;}
     static void verifyPreviewScope(PreviewSessionStore.Session session,MapDataRepository.Callback<Boolean> callback){
         if(experiment==null||session.repository!=experiment){callback.complete(false);return;}
-        experiment.verifyExistingScope(session.scopeToken,callback);
+        callback.complete(experiment.resumePreviewWithoutScopeCheck(session.scopeToken));
     }
     static void verifySinglePreview(PreviewSessionStore.Session session,
                                     MapDataRepository.Callback<MediaStoreLookup.Metadata> callback){
@@ -1363,12 +1390,9 @@ public class MainActivity extends Activity {
             scopeCover.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             root.addView(scopeCover,new FrameLayout.LayoutParams(-1,-1));
         }
-        handler.removeCallbacks(showScopeMessage);
         scopeCover.setText("");
-        if(active)handler.postDelayed(showScopeMessage,200);
     }
     private void hideScopeCover(){
-        handler.removeCallbacks(showScopeMessage);
         if(scopeCover!=null){root.removeView(scopeCover);scopeCover=null;}
     }
     private void resumeMapView(){if(active&&view!=null&&!mapResumed){view.onResume();mapResumed=true;}}
@@ -1404,7 +1428,7 @@ public class MainActivity extends Activity {
         if(view!=null&&mapResumed){view.onPause();mapResumed=false;}
         super.onPause();
     }
-    @Override protected void onDestroy(){if(placeSearch!=null)placeSearch.close();clearSearchMarker();clearData();thumbnails.close();clusterWorker.shutdownNow();if(view!=null)view.onDestroy();if(!isChangingConfigurations()&&isFinishing()&&experiment!=null){experiment.close();experiment=null;pendingPhotoReturn=null;}super.onDestroy();if(exitRequested)android.os.Process.killProcess(android.os.Process.myPid());}
+    @Override protected void onDestroy(){handler.removeCallbacks(syncMediaChanges);if(mediaObserverRegistered){getContentResolver().unregisterContentObserver(mediaObserver);mediaObserverRegistered=false;}if(placeSearch!=null)placeSearch.close();clearSearchMarker();clearData();thumbnails.close();clusterWorker.shutdownNow();if(view!=null)view.onDestroy();if(!isChangingConfigurations()&&isFinishing()&&experiment!=null){experiment.close();experiment=null;pendingPhotoReturn=null;}super.onDestroy();if(exitRequested)android.os.Process.killProcess(android.os.Process.myPid());}
     private final class LayerIcon extends android.graphics.drawable.Drawable{
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         public void draw(Canvas c){

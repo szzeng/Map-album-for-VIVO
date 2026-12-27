@@ -384,6 +384,91 @@ public class MediaIndexSynchronizerTest {
             }
         } finally {repository.close();MapDataRepository.installIndexFactory(null);}
     }
+    @Test public void cachedPointsArePublishedBeforeRemainingBatchesAreChecked() {
+        media.visibleCount=300;
+        long[] ids=new long[300];for(int i=0;i<ids.length;i++)ids[i]=MediaIdentity.photo(i+1);
+        assertEquals(300,scan(ids));
+        CancellationSignal signal=new CancellationSignal();sync.begin(ids,signal);media.returnedMetadataRows=0;
+        java.util.concurrent.atomic.AtomicInteger partialCount=new java.util.concurrent.atomic.AtomicInteger();
+        PrimitiveLocationSet complete=sync.loadCachedProgress(ids,signal,partial->{
+            assertEquals(256,partial.size());assertEquals(256,media.returnedMetadataRows);
+            partialCount.incrementAndGet();partial.close();
+        });
+        assertEquals(1,partialCount.get());assertEquals(300,complete.size());assertEquals(300,media.returnedMetadataRows);
+        complete.close();
+    }
+    @Test public void repositoryShowsCachedBatchWhileRemainingCacheIsChecked() throws Exception {
+        context.getApplicationInfo().flags|=android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE;
+        ReflectionHelpers.setStaticField(android.os.Build.class,"MANUFACTURER","vivo");
+        media.visibleCount=2;CountDownLatch first=new CountDownLatch(1),release=new CountDownLatch(1);
+        MapDataRepository.installIndexFactory((ctx,photo,video)->new MapDataRepository.IndexBackend(){
+            public void begin(long[] ids,CancellationSignal signal){}
+            public PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal){return null;}
+            public PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,MapDataRepository.Callback<PrimitiveLocationSet> partial){
+                PrimitiveLocationSet one=new PrimitiveLocationSet(1);one.add(ids[0],31,121);one.seal();partial.complete(one);first.countDown();
+                try{if(!release.await(5,TimeUnit.SECONDS))throw new IllegalStateException();}catch(InterruptedException e){throw new IllegalStateException(e);}
+                signal.throwIfCanceled();PrimitiveLocationSet both=new PrimitiveLocationSet(2);both.add(ids[0],31,121);both.add(ids[1],32,122);both.seal();return both;
+            }
+            public void verifyCached(CancellationSignal signal){}
+            public boolean canResumeInterrupted(CancellationSignal signal){return true;}
+            public void appendBatch(long[] ids,int from,int to,PrimitiveLocationSet output,CancellationSignal signal){for(int i=from;i<to;i++)output.add(ids[i],31,121);}
+            public void finish(boolean images,boolean videos,CancellationSignal signal){}
+            public boolean needsPhotoLocationPermission(){return false;}
+            public String progress(){return "";}
+            public String photoSummary(){return "";}
+            public boolean needsReconciliation(){return false;}
+            public void removeTypes(boolean photos,boolean videos){}
+            public void clear(){}
+            public void close(){}
+        });
+        MapDataRepository repository=MapDataRepository.forConfirmedExperiment(context,true);
+        try{
+            repository.foreground();assertTrue(first.await(5,TimeUnit.SECONDS));
+            assertEquals(MapDataRepository.State.READY,repository.state());assertTrue(repository.indexing());assertEquals(1,repository.validCount());
+            CountDownLatch queried=new CountDownLatch(1);assertTrue(repository.query(-90,90,-180,180,window->{assertEquals(1,window.size());queried.countDown();}));
+            assertTrue(queried.await(5,TimeUnit.SECONDS));release.countDown();long deadline=System.currentTimeMillis()+5000;
+            while(repository.indexing()&&System.currentTimeMillis()<deadline)Thread.sleep(10);
+            assertEquals(2,repository.validCount());
+        }finally{release.countDown();repository.close();MapDataRepository.installIndexFactory(null);}
+    }
+    @Test public void notificationRefreshKeepsExistingPointsDuringPartialReconciliation() throws Exception {
+        context.getApplicationInfo().flags|=android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE;
+        ReflectionHelpers.setStaticField(android.os.Build.class,"MANUFACTURER","vivo");
+        media.visibleCount=2;CountDownLatch partialReady=new CountDownLatch(1),release=new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger starts=new java.util.concurrent.atomic.AtomicInteger();
+        MapDataRepository.installIndexFactory((ctx,photo,video)->new MapDataRepository.IndexBackend(){
+            public void begin(long[] ids,CancellationSignal signal){starts.incrementAndGet();}
+            public PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal){return null;}
+            public PrimitiveLocationSet loadCachedProgress(long[] ids,CancellationSignal signal,MapDataRepository.Callback<PrimitiveLocationSet> partial){
+                if(starts.get()==1)return null;
+                PrimitiveLocationSet one=new PrimitiveLocationSet(1);one.add(ids[0],31,121);one.seal();partial.complete(one);partialReady.countDown();
+                try{if(!release.await(5,TimeUnit.SECONDS))throw new IllegalStateException();}catch(InterruptedException e){throw new IllegalStateException(e);}
+                signal.throwIfCanceled();return null;
+            }
+            public void verifyCached(CancellationSignal signal){}
+            public boolean canResumeInterrupted(CancellationSignal signal){return true;}
+            public void appendBatch(long[] ids,int from,int to,PrimitiveLocationSet output,CancellationSignal signal){for(int i=from;i<to;i++)output.add(ids[i],31,121);}
+            public void finish(boolean images,boolean videos,CancellationSignal signal){}
+            public boolean needsPhotoLocationPermission(){return false;}
+            public String progress(){return "";}
+            public String photoSummary(){return "";}
+            public boolean needsReconciliation(){return false;}
+            public void removeTypes(boolean photos,boolean videos){}
+            public void clear(){}
+            public void close(){}
+        });
+        MapDataRepository repository=MapDataRepository.forConfirmedExperiment(context,true);
+        try{
+            repository.foreground();long deadline=System.currentTimeMillis()+5000;
+            while((repository.state()!=MapDataRepository.State.READY||repository.indexing())&&System.currentTimeMillis()<deadline)Thread.sleep(10);
+            assertEquals(2,repository.validCount());long token=repository.scopeToken();media.visibleCount=3;
+            assertTrue(repository.refreshInBackground());assertTrue(partialReady.await(5,TimeUnit.SECONDS));
+            assertEquals(MapDataRepository.State.READY,repository.state());assertEquals(token,repository.scopeToken());assertEquals(2,repository.validCount());
+            CountDownLatch queried=new CountDownLatch(1);assertTrue(repository.query(-90,90,-180,180,window->{assertEquals(2,window.size());queried.countDown();}));assertTrue(queried.await(5,TimeUnit.SECONDS));
+            release.countDown();deadline=System.currentTimeMillis()+5000;while(repository.indexing()&&System.currentTimeMillis()<deadline)Thread.sleep(10);
+            assertEquals(3,repository.validCount());assertFalse(repository.indexRefreshFailed());
+        }finally{release.countDown();repository.close();MapDataRepository.installIndexFactory(null);}
+    }
     @Test public void repositoryServesCachedSnapshotWhileSynchronizationContinues() throws Exception {
         context.getApplicationInfo().flags|=android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE;
         ReflectionHelpers.setStaticField(android.os.Build.class,"MANUFACTURER","vivo");
@@ -524,6 +609,44 @@ public class MediaIndexSynchronizerTest {
             repository.suspend();CountDownLatch done=new CountDownLatch(1);
             repository.resumeChecked(state->done.countDown());assertTrue(done.await(5,TimeUnit.SECONDS));
             assertEquals(token,repository.scopeToken());assertEquals(1,starts.get());assertFalse(repository.indexing());
+        } finally {repository.close();MapDataRepository.installIndexFactory(null);}
+    }
+    @Test public void changedGalleryRetainsOnlyPreviouslyIndexedVisibleMedia() throws Exception {
+        context.getApplicationInfo().flags|=android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE;
+        ReflectionHelpers.setStaticField(android.os.Build.class,"MANUFACTURER","vivo");
+        media.visibleCount=3;
+        java.util.concurrent.atomic.AtomicInteger starts=new java.util.concurrent.atomic.AtomicInteger();
+        MapDataRepository.installIndexFactory((ctx,photo,video)->new MapDataRepository.IndexBackend(){
+            public void begin(long[] ids,CancellationSignal signal){starts.incrementAndGet();}
+            public PrimitiveLocationSet loadCached(long[] ids,CancellationSignal signal){return null;}
+            public void verifyCached(CancellationSignal signal){}
+            public boolean canResumeInterrupted(CancellationSignal signal){return true;}
+            public void appendBatch(long[] ids,int from,int to,PrimitiveLocationSet out,CancellationSignal signal){for(int i=from;i<to;i++)out.add(ids[i],31,121);}
+            public void finish(boolean images,boolean videos,CancellationSignal signal){}
+            public boolean needsPhotoLocationPermission(){return false;}
+            public String progress(){return "";}
+            public String photoSummary(){return "";}
+            public boolean needsReconciliation(){return false;}
+            public void removeTypes(boolean photos,boolean videos){}
+            public void clear(){}
+            public void close(){}
+        });
+        MapDataRepository repository=MapDataRepository.forConfirmedExperiment(context,true);
+        try {
+            repository.foreground();long deadline=System.currentTimeMillis()+5000;
+            while((repository.state()!=MapDataRepository.State.READY||repository.indexing())&&System.currentTimeMillis()<deadline)Thread.sleep(10);
+            assertEquals(3,repository.validCount());long token=repository.scopeToken();
+            repository.suspend();media.visibleCount=4;CountDownLatch added=new CountDownLatch(1);
+            repository.resumeChecked(state->added.countDown());assertTrue(added.await(5,TimeUnit.SECONDS));
+            assertEquals(MapDataRepository.State.READY,repository.state());assertEquals(token,repository.scopeToken());
+            assertEquals(3,repository.validCount());assertTrue(repository.consumeMediaChangeNotice());assertFalse(repository.consumeMediaChangeNotice());
+            repository.suspend();media.visibleCount=2;CountDownLatch removed=new CountDownLatch(1);
+            repository.resumeChecked(state->removed.countDown());assertTrue(removed.await(5,TimeUnit.SECONDS));
+            assertEquals(MapDataRepository.State.READY,repository.state());assertNotEquals(token,repository.scopeToken());
+            assertEquals(2,repository.validCount());assertEquals(2,repository.visibleCount());assertEquals(1,starts.get());
+            CountDownLatch queried=new CountDownLatch(1);final MapDataRepository.Window[] window=new MapDataRepository.Window[1];
+            assertTrue(repository.query(-90,90,-180,180,value->{window[0]=value;queried.countDown();}));
+            assertTrue(queried.await(5,TimeUnit.SECONDS));assertEquals(2,window[0].size());
         } finally {repository.close();MapDataRepository.installIndexFactory(null);}
     }
     @Test public void switchingMediaFilterDoesNotRestartSync() throws Exception {
