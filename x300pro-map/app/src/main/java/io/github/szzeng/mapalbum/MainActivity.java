@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private MapView view; private BaiduMap map; private FrameLayout root;
     private PhotoGalleryView panel;
     private PlaceSearch placeSearch; private Marker searchMarker; private BitmapDescriptor searchDescriptor; private Bitmap searchBitmap;
-    private TextView count,networkStatus,mapTypeLabel,indexStatus; private LinearLayout mapTypeButton; private ImageView fit;
+    private TextView count,networkStatus,mapTypeLabel,indexStatus; private LinearLayout mapTypeButton; private ImageView fit,resetDirection;
     private int mapType=BaiduMap.MAP_TYPE_NORMAL;
     private ThumbnailLoader thumbnails;
     private final ThreadPoolExecutor clusterWorker=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,
@@ -304,6 +304,7 @@ public class MainActivity extends Activity {
         networkStatus=label("网络不可用，地图可能无法加载",12,SECONDARY);networkStatus.setPadding(dp(12),0,dp(12),0);networkStatus.setBackground(shape(FLOATING,12));
         FrameLayout.LayoutParams np=new FrameLayout.LayoutParams(-2,dp(36),Gravity.TOP|Gravity.LEFT);np.setMargins(dp(16),dp(170),0,0);root.addView(networkStatus,np);updateNetworkStatus();
         fit=new ImageView(this);fit.setImageDrawable(new FitIcon());fit.setPadding(dp(12),dp(12),dp(12),dp(12));addMapButtonFeedback(fit);fit.setElevation(dp(3));fit.setContentDescription("定位当前位置");fit.setOnClickListener(v->{map.setMapStatus(MapStatusUpdateFactory.newMapStatus(new MapStatus.Builder(map.getMapStatus()).rotate(0).build()));requestCurrentLocation();});root.addView(fit,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.RIGHT|Gravity.BOTTOM));
+        resetDirection=new ImageView(this);resetDirection.setImageDrawable(new NorthIcon());resetDirection.setPadding(dp(12),dp(12),dp(12),dp(12));addMapButtonFeedback(resetDirection);resetDirection.setElevation(dp(3));resetDirection.setContentDescription("地图方向归北");resetDirection.setOnClickListener(v->map.animateMapStatus(MapStatusUpdateFactory.newMapStatus(new MapStatus.Builder(map.getMapStatus()).rotate(0).build())));root.addView(resetDirection,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.RIGHT|Gravity.BOTTOM));
         mapTypeButton=new LinearLayout(this);mapTypeButton.setOrientation(LinearLayout.VERTICAL);mapTypeButton.setGravity(Gravity.CENTER);
         ImageView layerIcon=new ImageView(this);layerIcon.setImageDrawable(new LayerIcon());mapTypeButton.addView(layerIcon,new LinearLayout.LayoutParams(dp(18),dp(18)));
         mapTypeLabel=label("",11,MENU_ICON);mapTypeLabel.setGravity(Gravity.CENTER);mapTypeLabel.setIncludeFontPadding(false);mapTypeButton.addView(mapTypeLabel,new LinearLayout.LayoutParams(-2,-2));
@@ -706,6 +707,11 @@ public class MainActivity extends Activity {
             fit.setLayoutParams(position);
         }
         fit.setVisibility(groupMode?View.GONE:View.VISIBLE);
+        FrameLayout.LayoutParams directionPosition=(FrameLayout.LayoutParams)resetDirection.getLayoutParams();
+        if(directionPosition.rightMargin!=dp(74)||directionPosition.bottomMargin!=margin){
+            directionPosition.rightMargin=dp(74);directionPosition.bottomMargin=margin;resetDirection.setLayoutParams(directionPosition);
+        }
+        resetDirection.setVisibility(groupMode?View.GONE:View.VISIBLE);
         FrameLayout.LayoutParams typePosition=(FrameLayout.LayoutParams)mapTypeButton.getLayoutParams();
         if(typePosition.rightMargin!=dp(16)||typePosition.bottomMargin!=margin+dp(58)){
             typePosition.rightMargin=dp(16);typePosition.bottomMargin=margin+dp(58);mapTypeButton.setLayoutParams(typePosition);
@@ -1448,6 +1454,11 @@ public class MainActivity extends Activity {
             Path lower=new Path();lower.moveTo(x-w,y+h*.1f);lower.lineTo(x,y+h*1.1f);lower.lineTo(x+w,y+h*.1f);c.drawPath(lower,p);
             Path bottom=new Path();bottom.moveTo(x-w,y+h*.7f);bottom.lineTo(x,y+h*1.7f);bottom.lineTo(x+w,y+h*.7f);c.drawPath(bottom,p);
         }
+        public void setAlpha(int a){}public void setColorFilter(android.graphics.ColorFilter f){}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+    }
+    private final class NorthIcon extends android.graphics.drawable.Drawable{
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        public void draw(Canvas c){Rect b=getBounds();float x=b.exactCenterX(),y=b.exactCenterY(),w=b.width()*.32f,h=b.height()*.43f;Path arrow=new Path();arrow.moveTo(x,y-h);arrow.lineTo(x+w,y+h);arrow.lineTo(x,y+h*.48f);arrow.lineTo(x-w,y+h);arrow.close();p.setColor(ACCENT);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setStrokeJoin(Paint.Join.ROUND);c.drawPath(arrow,p);}
         public void setAlpha(int a){}public void setColorFilter(android.graphics.ColorFilter f){}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
     private final class FitIcon extends android.graphics.drawable.Drawable{private final Paint p=new Paint(3);public void draw(Canvas c){android.graphics.Rect b=getBounds();float x=b.exactCenterX(),y=b.exactCenterY(),r=Math.min(b.width(),b.height())*.32f;p.setColor(ACCENT);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setStrokeCap(Paint.Cap.ROUND);c.drawCircle(x,y,r,p);c.drawLine(x,b.top,x,y-r,p);c.drawLine(x,y+r,x,b.bottom,p);c.drawLine(b.left,y,x-r,y,p);c.drawLine(x+r,y,b.right,y,p);p.setStyle(Paint.Style.FILL);c.drawCircle(x,y,dp(2),p);}public void setAlpha(int a){}public void setColorFilter(android.graphics.ColorFilter f){}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}}
